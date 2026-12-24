@@ -15,7 +15,8 @@ import {
   type Schedule,
 } from "@/lib/types";
 import { getPriceForCommodity } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { DaftarPesanan, KepalaPesanan, useMobile } from "../components/Panen";
 import {
   Angka,
   BadgeStatus,
@@ -36,11 +37,16 @@ import {
   WeatherGrid,
 } from "../components/PortalShared";
 
+/** Kuota yang masih menunggu jawaban petani. */
+const petaniPerluAksi = (order: Order) =>
+  order.status === "menunggu-kuota" && order.quotas.some((q) => q.status === "menunggu" && q.kg > 0);
+
 type PetaniTab = "kuota" | "riwayat" | "tanam" | "lahan";
 
 export default function PetaniPortal() {
   const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
     usePortalState("petani");
+  const mobile = useMobile();
   const [tab, setTab] = useState<PetaniTab>("kuota");
 
   const myFarmer = state?.farmers[0];
@@ -135,9 +141,31 @@ export default function PetaniPortal() {
       return o.commodity;
     }
 
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {order.status === "menunggu-kuota" && myActiveQuotas.some((q) => q.status === "menunggu") && (
+                <DeadlineBadge deadlineAt={order.quotaDeadlineAt} label="Batas jawab Anda" />
+              )}
+              {isHistoryView && order.deliveryStatus === "diterima" ? (
+                <BadgeStatus status="diterima" />
+              ) : (
+                <BadgeStatus status={order.status} />
+              )}
+            </div>
+    );
+
     return (
-      <article key={order.id} className={`ps-tile${hasPending ? " is-priority" : ""}`}>
+      <article key={order.id} className={`ps-tile kartu-pesanan${hasPending ? " is-priority" : ""}`}>
+        {mobile && (
+          <KepalaPesanan
+            order={order}
+            items={myActiveQuotas.map((q) => ({ commodity: q.commodity ?? order.commodity, totalKg: q.kg }))}
+            keterangan={`Untuk ${meta?.buyerName ?? "Pembeli Usaha Catering"}, kirim ${formatTanggal(order.deliveryDate)}`}
+            lencana={lencana}
+          />
+        )}
         <div className="ps-tile-body">
+          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -148,17 +176,9 @@ export default function PetaniPortal() {
                 {formatOrderSummaryLabel(order)}
               </h2>
             </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {order.status === "menunggu-kuota" && myActiveQuotas.some((q) => q.status === "menunggu") && (
-                <DeadlineBadge deadlineAt={order.quotaDeadlineAt} label="Batas jawab Anda" />
-              )}
-              {isHistoryView && order.deliveryStatus === "diterima" ? (
-                <BadgeStatus status="diterima" />
-              ) : (
-                <BadgeStatus status={order.status} />
-              )}
-            </div>
+            {lencana}
           </div>
+          )}
 
           {myActiveQuotas.length > 0 ? (
             <>
@@ -511,15 +531,9 @@ export default function PetaniPortal() {
           )}
 
           {!isHistoryView && myActiveQuotas.length > 0 && (
-            <div className="ps-divider-row">
-              <h3 className="sub-judul" style={{ margin: "0 0 0.6rem" }}>
-                Peta Titik Kebun Saya ke {meta?.buyerName ?? state!.buyer.name}
-              </h3>
-              <VisualRute
-                key={`${order.id}-${order.revision}-${myFarmer!.lat}-${myFarmer!.lng}-${myTotalKg}`}
-                state={state!}
-                order={order}
-              />
+            <div className="ps-divider-row blok-lokasi">
+              <h3 className="sub-judul">Lokasi desa saya dan {meta?.buyerName ?? state!.buyer.name}</h3>
+              <LokasiPanen state={state!} order={order} bagian="peta" />
             </div>
           )}
         </div>
@@ -552,7 +566,7 @@ export default function PetaniPortal() {
           </div>
 
           <div className="stock-table-wrap">
-            <table className="stock-table">
+            <table className="stock-table tabel-5">
               <thead>
                 <tr>
                   <th>Bahan Makanan</th>
@@ -568,10 +582,10 @@ export default function PetaniPortal() {
                     <td>
                       <strong>{row.label}</strong>
                     </td>
-                    <td>{row.category}</td>
-                    <td>{row.totalStockKg.toLocaleString("id-ID")} kg</td>
-                    <td>{row.reservedKg.toLocaleString("id-ID")} kg</td>
-                    <td>
+                    <td data-label="Kategori">{row.category}</td>
+                    <td data-label="Input Kebun">{row.totalStockKg.toLocaleString("id-ID")} kg</td>
+                    <td data-label="Terkunci">{row.reservedKg.toLocaleString("id-ID")} kg</td>
+                    <td data-label="Siap Dipesan">
                       <strong>{row.availableKg.toLocaleString("id-ID")} kg</strong>
                     </td>
                   </tr>
@@ -607,10 +621,10 @@ export default function PetaniPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "kuota", label: `Tugas & Kuota (${activeOrders.length})` },
-          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})` },
-          { key: "tanam", label: "Jadwal Tanam Saya" },
-          { key: "lahan", label: "Kebun Saya & Daftar Stok" },
+          { key: "kuota", label: `Tugas & Kuota (${activeOrders.length})`, singkat: "Tugas", ikon: "pesanan", jumlah: activeOrders.length },
+          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
+          { key: "tanam", label: "Jadwal Tanam Saya", singkat: "Tanam", ikon: "tanam" },
+          { key: "lahan", label: "Kebun Saya & Daftar Stok", singkat: "Kebun", ikon: "kelompok" },
         ]}
       />
 
@@ -649,10 +663,10 @@ export default function PetaniPortal() {
                     }
                   />
                 ) : (
-                  activeOrders.map((order) => renderOrderCard(order, false))
+                  <DaftarPesanan orders={activeOrders} perluAksi={petaniPerluAksi} render={(order) => renderOrderCard(order, false)} />
                 )}
 
-                {renderDaftarStokCard(true)}
+                {!mobile && renderDaftarStokCard(true)}
               </div>
 
               <aside className="ps-tile ps-summary" aria-label="Ringkasan kebun dan kuota saya">
@@ -733,7 +747,7 @@ export default function PetaniPortal() {
                     }
                   />
                 ) : (
-                  historyOrders.map((order) => renderOrderCard(order, true))
+                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
                 )}
               </div>
 
@@ -1011,7 +1025,7 @@ export default function PetaniPortal() {
                     Lokasi titik jemput kebun
                   </h2>
                   <p className="redup" style={{ margin: 0 }}>
-                    Titik ini dipakai truk penjemput dan untuk menghitung jarak ke Usaha Catering.
+                    Titik ini dipakai untuk penjemputan, peta desa, dan perhitungan jarak ke Usaha Catering.
                   </p>
                   <div className="cmd-chips" style={{ marginTop: 0 }}>
                     {LOCATION_PRESETS.slice(3).map((p) => (

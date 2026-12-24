@@ -21,7 +21,7 @@ flowchart LR
   B --> A[Perencana dan aturan stok]
   A <-->|Opsional| G[Gemini]
   A --> C[Open-Meteo]
-  U --> P[Leaflet dan OSRM]
+  U --> P[Leaflet dan OpenStreetMap]
 ```
 
 ## System prerequisites
@@ -72,5 +72,5 @@ Semua akun uji coba bawaan memakai kata sandi **`demo123`**:
 ## License & Acknowledgments
 
 - Dikembangkan untuk Tech League 2026 (GDG on Campus IPB University) dengan lisensi MIT untuk kode aplikasi demo.
-- Cuaca: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); Peta & Rute: [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), [Leaflet](https://leafletjs.com/) (BSD-2-Clause), [OSRM](https://project-osrm.org/) (BSD-2-Clause), dan Esri World Imagery.
+- Cuaca: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); Peta: [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), [Leaflet](https://leafletjs.com/) (BSD-2-Clause), dan Esri World Imagery.
 - Seluruh data pembeli, kelompok tani, petani, email, stok, dan transaksi bersifat sintetis/*dummy*.

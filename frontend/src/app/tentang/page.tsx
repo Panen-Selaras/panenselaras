@@ -117,7 +117,7 @@ export default async function TentangPage() {
                   <div className="kartu-nested">
                     <strong>Juri &amp; Audit Agent</strong>
                     <p className="redup teks-kecil" style={{ margin: "0.25rem 0 0" }}>
-                      Memantau pesanan lintas kelompok, rute penjemputan OSRM, jejak pemanggilan tool AI, dan reset
+                      Memantau pesanan lintas kelompok, lokasi desa pemasok, jejak pemanggilan tool AI, dan reset
                       skenario demo.
                     </p>
                   </div>
@@ -143,8 +143,8 @@ export default async function TentangPage() {
                 <strong>Open-Meteo</strong>
               </div>
               <div className="ps-kpi-row">
-                <span>Peta rute jemput</span>
-                <strong>Leaflet + OSRM</strong>
+                <span>Peta lokasi desa</span>
+                <strong>OpenStreetMap</strong>
               </div>
               {user ? (
                 <Link href={roleHomePath(user.role)} className="btn btn-utama">

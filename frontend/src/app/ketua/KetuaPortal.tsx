@@ -15,7 +15,8 @@ import {
   type Schedule,
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
 import {
   Angka,
   BadgeStatus,
@@ -42,6 +43,7 @@ type KetuaTab = "validasi" | "riwayat" | "anggota" | "tanam";
 export default function KetuaPortal() {
   const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
     usePortalState("ketua");
+  const mobile = useMobile();
   const [tab, setTab] = useState<KetuaTab>("validasi");
   const [chairItemPrices, setChairItemPrices] = useState<Record<string, Partial<Record<Commodity, number>>>>({});
   const [chairNotes, setChairNotes] = useState<Record<string, string>>({});
@@ -50,6 +52,17 @@ export default function KetuaPortal() {
   const [sWeekly, setSWeekly] = useState(80);
   const [memberQuery, setMemberQuery] = useState("");
   const [readyFilter, setReadyFilter] = useState<"" | "siap" | "belum">("");
+
+  /** Pesanan yang menunggu tindakan ketua kelompok ini. */
+  function ketuaPerluAksi(order: Order) {
+    const sub = state?.user.groupId ? order.groupSubmissions?.[state.user.groupId] : undefined;
+    const kirim = sub?.deliveryStatus && sub.deliveryStatus !== "belum" ? sub.deliveryStatus : order.deliveryStatus;
+    return (
+      (order.status === "menunggu-persetujuan-ketua" && !sub?.orderAccepted) ||
+      (order.status === "menunggu-ketua" && sub?.status !== "diajukan") ||
+      (order.status === "kontrak-terbit" && ["belum", "disiapkan", "dijemput"].includes(kirim))
+    );
+  }
 
   if (loading && !state) {
     return <PortalLoadingState label="Memuat Portal Ketua Kelompok..." />;
@@ -165,9 +178,50 @@ export default function KetuaPortal() {
       return comQuotas.some((q) => (q.pricePerKg ?? firstPrice) !== draft);
     });
 
+    const petaDiAtas = mobile && !ketuaPerluAksi(order);
+    const nilaiKelompok = order.quotas
+      .filter((q) => q.status !== "keluar")
+      .reduce((n, q) => n + q.kg * getPriceForCommodity(order, q.commodity ?? order.commodity, q), 0);
+    const peta = !isHistoryView && order.quotas.some((q) => q.status !== "keluar" && q.kg > 0) && (
+      <div className="ps-divider-row blok-lokasi">
+        <h3 className="sub-judul">Lokasi {orderBuyer.name} dan desa anggota</h3>
+        <LokasiPanen state={state!} order={order} bagian={mobile ? "peta" : "semua"} />
+      </div>
+    );
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {order.status === "menunggu-persetujuan-ketua" && (
+                <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
+              )}
+              {order.status === "menunggu-kuota" && <DeadlineBadge deadlineAt={order.quotaDeadlineAt} />}
+              {!mobile && myGroup && <span className="badge badge-info">{myGroup.name}</span>}
+              {isHistoryView && order.deliveryStatus === "diterima" ? (
+                <BadgeStatus status="diterima" />
+              ) : (
+                <BadgeStatus status={order.status} />
+              )}
+            </div>
+    );
+
     return (
-      <article key={order.id} className={`ps-tile${butuhPersetujuanMasuk || butuhAksiHarga ? " is-priority" : ""}`}>
+      <article
+        key={order.id}
+        className={`ps-tile kartu-pesanan${butuhPersetujuanMasuk || butuhAksiHarga ? " is-priority" : ""}`}
+      >
+        {mobile && (
+          <KepalaPesanan
+            order={order}
+            items={items}
+            keterangan={`Untuk ${orderBuyer.name}, kirim ${formatTanggal(order.deliveryDate)}${
+              nilaiKelompok ? `. Bagian kelompok ${formatRupiah(nilaiKelompok)}` : ""
+            }`}
+            lencana={lencana}
+          />
+        )}
         <div className="ps-tile-body">
+          {mobile && order.quotas.length > 0 && <LokasiPanen state={state!} order={order} bagian="porsi" />}
+          {petaDiAtas && peta}
+          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -179,19 +233,9 @@ export default function KetuaPortal() {
                 {formatOrderSummaryLabel(order)}
               </h2>
             </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {order.status === "menunggu-persetujuan-ketua" && (
-                <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
-              )}
-              {order.status === "menunggu-kuota" && <DeadlineBadge deadlineAt={order.quotaDeadlineAt} />}
-              {myGroup && <span className="badge badge-info">{myGroup.name}</span>}
-              {isHistoryView && order.deliveryStatus === "diterima" ? (
-                <BadgeStatus status="diterima" />
-              ) : (
-                <BadgeStatus status={order.status} />
-              )}
-            </div>
+            {lencana}
           </div>
+          )}
 
           {order.status === "menunggu-kuota" && (
             <div className="ps-note">
@@ -217,7 +261,11 @@ export default function KetuaPortal() {
             </div>
           )}
 
-          {order.aiSummary && <p className="ps-note">{order.aiSummary}</p>}
+          {order.aiSummary && (
+            <Lipat judul="Catatan agen">
+              <p className="ps-note">{order.aiSummary}</p>
+            </Lipat>
+          )}
 
           {order.status === "menunggu-persetujuan-ketua" ? (
             <section className="kartu kartu-lime">
@@ -511,9 +559,11 @@ export default function KetuaPortal() {
                 </h3>
                 <BadgeStatus status={order.status} />
               </div>
-              <p className="redup" style={{ fontWeight: 500 }}>
-                {kontrak.ringkasan}
-              </p>
+              <Lipat judul="Ringkasan kontrak">
+                <p className="redup" style={{ fontWeight: 500 }}>
+                  {kontrak.ringkasan}
+                </p>
+              </Lipat>
               {order.status === "menunggu-kontrak" && myGroupCommodities.length > 0 && !isHistoryView && (
                 <div style={{ marginTop: "0.65rem" }}>
                   <button
@@ -625,7 +675,7 @@ export default function KetuaPortal() {
                       >
                         {myDeliv === "dijemput"
                           ? `Berangkat ke Usaha Catering (${myGroup?.name})`
-                          : `Mulai Penjemputan Truk (${myGroup?.name})`}
+                          : `Mulai Penjemputan (${myGroup?.name})`}
                       </button>
                     </div>
                   )}
@@ -639,20 +689,7 @@ export default function KetuaPortal() {
             </div>
           )}
 
-          {!isHistoryView && order.quotas.some((q) => q.status !== "keluar" && q.kg > 0) && (
-            <div className="ps-divider-row">
-              <h3 className="sub-judul" style={{ margin: "0 0 0.6rem" }}>
-                Rute Penjemputan Anggota {myGroup?.name} ke {orderBuyer.name}
-              </h3>
-              <VisualRute
-                key={`${order.id}-${order.revision}-${orderBuyer.lat}-${orderBuyer.lng}-${order.quotas
-                  .map((q) => `${q.farmerId}:${q.commodity}:${q.kg}:${q.status}`)
-                  .join(",")}`}
-                state={state!}
-                order={order}
-              />
-            </div>
-          )}
+          {!petaDiAtas && peta}
         </div>
       </article>
     );
@@ -673,10 +710,10 @@ export default function KetuaPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "validasi", label: `Orderan & Kirim (${activeOrders.length})` },
-          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})` },
-          { key: "anggota", label: `Anggota & Stok (${myFarmers.length})` },
-          { key: "tanam", label: "Rencana Tanam Kelompok" },
+          { key: "validasi", label: `Orderan & Kirim (${activeOrders.length})`, singkat: "Orderan", ikon: "pesanan", jumlah: activeOrders.length },
+          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
+          { key: "anggota", label: `Anggota & Stok (${myFarmers.length})`, singkat: "Anggota", ikon: "anggota" },
+          { key: "tanam", label: "Rencana Tanam Kelompok", singkat: "Tanam", ikon: "tanam" },
         ]}
       />
 
@@ -715,7 +752,7 @@ export default function KetuaPortal() {
                     }
                   />
                 ) : (
-                  activeOrders.map((order) => renderOrderCard(order, false))
+                  <DaftarPesanan orders={activeOrders} perluAksi={ketuaPerluAksi} render={(order) => renderOrderCard(order, false)} />
                 )}
               </div>
 
@@ -792,7 +829,7 @@ export default function KetuaPortal() {
                     }
                   />
                 ) : (
-                  historyOrders.map((order) => renderOrderCard(order, true))
+                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
                 )}
               </div>
 

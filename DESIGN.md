@@ -7,7 +7,7 @@ Reading this as: Agritech supply-chain operations web application (public overvi
 - **Dial:** `ENERGY 2 / RHYTHM 2 / MOTION 1`
   - **ENERGY 2 (Balanced):** Credible, grounded agricultural operations interface with high-contrast forest ink and warm field neutrals instead of loud neon-brutalist outlines.
   - **RHYTHM 2 (Consistent with purposeful breaks):** Shared navigation and card tokens across the app, while each screen's layout follows its primary user decision (farmers open directly on the quota decision card; buyers open on procurement dispatch; leaders open on pending validations; auditors open on system trace).
-  - **MOTION 1 (Calm):** Subtle hover/focus transitions and `prefers-reduced-motion` compliance; no staggered tab-switch entrance animations, and the >5s route simulation includes an explicit pause/resume control.
+  - **MOTION 1 (Calm):** Subtle hover/focus transitions and `prefers-reduced-motion` compliance; no staggered tab-switch entrance animations and no moving elements on the map.
 
 ## One-Line Rationale for Every Major Decision (R-31)
 
@@ -20,6 +20,21 @@ Reading this as: Agritech supply-chain operations web application (public overvi
 - **Modal Blur (R-10):** Applied `backdrop-filter: blur(4px)` solely on `.konfirmasi-lapisan` (1 element total) to separate confirmation/error dialogs from the underlying operational workspace.
 - **Button Arrows & Badges (R-08, R-09):** Removed decorative `→` arrows from standard form and action buttons so labels state the exact action directly, and kept badges strictly for operational states (gate status, pickup status, role label) with text + icon pairs.
 - **LogoMark SVG (R-23):** Custom two-leaf geometric sprout emblem (`#152818` stem/primary leaf + `#a3e635` secondary leaf inside a framed `#152818` badge) representing coordinated smallholder harvests without generic AI sparkles or rotated stickers.
+
+- **Map:** Shows only the catering location and one point per supplying village (`LokasiPanen.tsx`, `PetaLeaflet.tsx`). A village point is the average position of its farmers in the order. There is no truck, route line, or pickup sequence. Each village keeps one colour in the supply bar, its legend, and its pin.
+
+## Phone Layout: "Peti Panen" (up to 680px)
+
+Lives in `frontend/src/app/mobile.css` and `components/Panen.tsx`. Desktop keeps the tokens and layout described above.
+
+- **Order header:** Dark green (`#17492c`) header with the order weight as the largest text, followed by a wooden crate drawn with the commodities actually in the order. Page titles shrink on these screens so the order leads.
+- **One order at a time:** Active orders are picked from a horizontal row; orders waiting for this role are opened first and marked "Perlu dijawab". History is a list that opens one order.
+- **Decision before map:** When a buyer or group leader must act, the map moves below the decision.
+- **Bottom navigation:** Portal tabs become a fixed bar with at most five targets; the buyer's last two tabs sit under "Lainnya". Guests get the same bar for public pages.
+- **Folded details:** Agent notes, contract summaries, and settled quota lists use native `<details>`. Desktop shows them open.
+- **Type and size:** `Outfit` for all text, inputs at 16px, and touch targets of at least 44px.
+- **Phone tokens:** `--hijau-tua #17492c`, `--lime #b7e35a`, `--tinta #132a1b`, `--abu #50604f`, `--kertas #f4f7f1`.
+- **Village colours:** `#2f8f4e`, `#f4b63a`, `#e8623d`, `#2f7f9e`, `#8b5a9f`, ordered by supply. Names and weights are always written next to the colour.
 
 ## Palette & Contrast Verification (WCAG AA)
 

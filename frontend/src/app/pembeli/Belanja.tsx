@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { COMMODITIES, COMMODITY_KEYS, formatRupiah, type Commodity, type ScopedAppState } from "@/lib/types";
+import { GambarBahan } from "../components/Panen";
 import css from "./Belanja.module.css";
 
 type Group = ScopedAppState["groupSupplySummary"][number];
@@ -88,7 +89,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     if(await submit(items,date,minutes)){change([]);undo(null);setReview(false);select("");}
   }
   const note = <p className={css.note}>Kelompok di daftar ini menjadi referensi stok. Pemasok ditentukan otomatis saat pengajuan. Harga acuan belum termasuk ongkir.</p>;
-  const summary = <aside className={"kartu "+css.summary}>
+  const summary = <aside className={"kartu "+css.summary+(tab==="kelompok"?" "+css.sembunyi:"")}>
     <h2 className="judul-seksi">{tab==="kelompok"?"Daftar belanja":"Ringkasan belanja"}</h2>
     {!lines.length&&<p>Pilih bahan dari stok kelompok untuk memulai.</p>}
     {ids.map(id=><div key={id} className={css.row}><span>{byId(id)?.groupName??"Kelompok tidak tersedia"}</span><b>{formatRupiah(sum(lines.filter(l=>l.groupId===id)))}</b></div>)}
@@ -110,7 +111,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     {note}
   </aside>;
   return <div id="ps-shopping" className={css.root}>
-    <div className={css.row}>
+    <div className={css.row+" "+css.kepala}>
       <div><h2 className={css.title}>{tab==="kelompok"?"Kelompok tani":review?"Periksa sebelum mengajukan":"Daftar belanja"}</h2>
       <p>{guest && tab==="kelompok" ? "Pilih bahan segar dari kelompok tani di Magelang." : tab==="kelompok"?"Cari pasokan dari kelompok tani di sekitar dapur Anda.":lines.length?new Set(lines.map(l=>l.commodity)).size+" jenis bahan · "+ids.length+" kelompok acuan · "+weight(lines)+" kg":"Belum ada bahan yang dipilih."}</p></div>
       {tab==="kelompok"?<button className="btn" onClick={()=>go("belanja")}>Daftar belanja ({lines.length}) →</button>:<button className="btn" disabled={busy} onClick={()=>go("kelompok")}>+ Pilih bahan</button>}
@@ -142,12 +143,17 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
             const kg=stock(current,c);
             const qty=lines.find(l=>l.groupId===current.groupId&&l.commodity===c)?.totalKg??0;
             return <div className={css.product} key={c}>
+              <GambarBahan commodity={c} className={css.bahan}/>
               <div><b>{label(c)}</b><p className="teks-meta">{kg} kg tersedia · Acuan {formatRupiah(COMMODITIES[c].defaultPrice)}/kg</p></div>
               <button className="btn" disabled={busy||qty>=kg} onClick={()=>add(current,c)}>{kg<=0?"Habis":qty>=kg?"Stok terpenuhi":qty?"+ 1 kg · "+qty+" kg di daftar":"+ Tambah 1 kg"}</button>
             </div>;
           })}
         </div></section>{summary}</div>
     </>}
+    {tab==="kelompok"&&lines.length>0&&<div className={css.keranjang}>
+      <span><b>{lines.length} bahan, {weight(lines)} kg</b>{formatRupiah(sum(lines))}</span>
+      <button type="button" className={button} onClick={()=>go("belanja")}>Buka daftar</button>
+    </div>}
     {tab==="belanja"&&<>
       {!review&&removed&&<div className={css.row} role="status">{label(removed.commodity)} dihapus.
         <button className="btn" disabled={busy} onClick={restore}>Kembalikan</button></div>}
@@ -163,6 +169,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
               {rows.map(row=>{
                 const c=row.commodity, max=group?stock(group,c):0;
                 return <div className={css.entry} key={c}>
+                  <GambarBahan commodity={c} className={css.bahan}/>
                   <div><b>{label(c)}</b><p className="teks-meta">Stok {max} kg</p>{row.totalKg>max&&<span className="ps-error">Kurang {row.totalKg-max} kg</span>}</div>
                   {review?<span>{row.totalKg} kg × {formatRupiah(row.pricePerKg)}</span>:<>
                     <label>Jumlah (kg)<input type="number" min={1} max={max} step={1} required aria-invalid={!Number.isSafeInteger(row.totalKg)||row.totalKg<1||row.totalKg>max} value={row.totalKg||""} disabled={busy}

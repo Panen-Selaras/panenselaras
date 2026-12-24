@@ -26,3 +26,33 @@
 
 .root input[aria-invalid="true"]{border-color:var(--st-err-fg,#991b1b)}
 .root p:global(.ps-error){color:var(--st-err-fg,#991b1b)}
+/* Hanya dipakai di HP */
+.bahan,.keranjang{display:none}
+@media(max-width:680px){
+  .root{padding:0 16px;gap:16px}
+  .kepala{position:relative;z-index:-1;margin:0 -16px -26px;padding:6px 16px 44px;background:var(--hijau-tua)}
+  .kepala :global(.btn){background:#0f3a21;border-color:#5f8a6d;color:#fff}
+  .root .title{color:#fff;font-size:1.75rem;font-weight:700;letter-spacing:-.02em}
+  .root .kepala p{color:#d6ead0}
+  .kepala+*{position:relative;padding-top:4px}
+  .kepala+*::before{content:"";position:absolute;z-index:-1;inset:-18px -16px auto;height:60px;border-radius:28px 28px 0 0;background:var(--kertas)}
+  .root{position:relative;z-index:0}
+  .filters{grid-template-columns:1fr 1fr;gap:10px}
+  .filters input{grid-column:1/-1}
+  .tiles{gap:16px}
+  .tile{border-radius:22px}
+  .bahan{display:block;flex:none;width:52px;height:52px}
+  .product{flex-wrap:nowrap}
+  .product>div{flex:1;min-width:0}
+  .product>button{flex:none;max-width:128px;padding-inline:.8rem;font-size:.92rem}
+  .entry{grid-template-columns:52px 1fr 1.7fr;align-items:center;gap:10px 12px}
+  .entry>div{grid-column:2/-1}
+  .entry>span{grid-column:1/-1}
+  .entry>label:first-of-type{grid-column:1/3}
+  .entry>div:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .entry button{margin:0}
+  .sembunyi{display:none}
+  .keranjang{position:sticky;bottom:calc(var(--tinggi-nav) + 8px);z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 18px;border-radius:20px;background:var(--tinta);color:#fff}
+  .keranjang span{display:grid;line-height:1.3}
+  .keranjang :global(.btn){background:var(--lime);border-color:var(--lime);color:var(--tinta)}
+}

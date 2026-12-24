@@ -6,6 +6,7 @@ import {
   COMMODITIES,
   COMMODITY_KEYS,
   formatOrderSummaryLabel,
+  getOrderItems,
   formatRupiah,
   formatTanggal,
   isOrderHistory,
@@ -15,7 +16,8 @@ import {
   type Schedule,
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
 import {
   Angka,
   BadgeStatus,
@@ -62,6 +64,8 @@ type JuriTab = "ringkasan" | "riwayat" | "stok" | "tanam" | "log";
 
 export default function JuriPortal() {
   const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = usePortalState("juri");
+  const mobile = useMobile();
+  const [batasLog, setBatasLog] = useState(20);
   const [tab, setTab] = useState<JuriTab>("ringkasan");
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
@@ -108,19 +112,14 @@ export default function JuriPortal() {
     const kontrak = buatKontrak(order, orderBuyer, state!.farmers, state!.groups);
     const submissions = Object.values(order.groupSubmissions ?? {});
 
-    return (
-      <article key={order.id} className="ps-tile">
-        <div className="ps-tile-body">
-          <div className="ps-row">
-            <div>
-              <span className="teks-meta">
-                {order.id} · Pembeli: {orderBuyer.name} · revisi {order.revision} · pengiriman: {order.deliveryStatus}
-              </span>
-              <h2 className="judul-seksi" style={{ margin: "0.2rem 0 0" }}>
-                {formatOrderSummaryLabel(order)}
-              </h2>
-            </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+    const peta = !isHistoryView && (
+      <div className="ps-divider-row blok-lokasi">
+        <h3 className="sub-judul">Lokasi catering dan desa pemasok</h3>
+        <LokasiPanen state={state!} order={order} bagian={mobile ? "peta" : "semua"} />
+      </div>
+    );
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
               {order.status === "menunggu-persetujuan-ketua" && (
                 <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
               )}
@@ -132,14 +131,45 @@ export default function JuriPortal() {
                 <BadgeStatus status={order.status} />
               )}
             </div>
+    );
+
+    return (
+      <article key={order.id} className="ps-tile kartu-pesanan">
+        {mobile && (
+          <KepalaPesanan
+            order={order}
+            items={getOrderItems(order)}
+            keterangan={`${orderBuyer.name}, ${formatRupiah(bagi.totalNilai)}. Pengiriman: ${order.deliveryStatus}`}
+            lencana={lencana}
+          />
+        )}
+        <div className="ps-tile-body">
+          {mobile && <LokasiPanen state={state!} order={order} bagian="porsi" />}
+          {mobile && peta}
+          {!mobile && (
+          <div className="ps-row">
+            <div>
+              <span className="teks-meta">
+                {order.id} · Pembeli: {orderBuyer.name} · revisi {order.revision} · pengiriman: {order.deliveryStatus}
+              </span>
+              <h2 className="judul-seksi" style={{ margin: "0.2rem 0 0" }}>
+                {formatOrderSummaryLabel(order)}
+              </h2>
+            </div>
+            {lencana}
           </div>
+          )}
 
           <div className="ps-chips">
             <span>Total {formatRupiah(bagi.totalNilai)}</span>
             <span>{order.quotas.filter((q) => q.status !== "keluar").length} kuota aktif</span>
           </div>
 
-          {order.aiSummary && <p className="ps-note">{order.aiSummary}</p>}
+          {order.aiSummary && (
+            <Lipat judul="Catatan agen">
+              <p className="ps-note">{order.aiSummary}</p>
+            </Lipat>
+          )}
 
           {submissions.length > 0 && (
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -165,6 +195,7 @@ export default function JuriPortal() {
             </div>
           )}
 
+          <Lipat judul={`Rincian kuota (${order.quotas.length})`}>
           <div className="ps-divider-row">
             <div className="grid grid-2" style={{ gap: "0 2rem" }}>
               {order.quotas.map((q) => {
@@ -190,22 +221,15 @@ export default function JuriPortal() {
               })}
             </div>
           </div>
+          </Lipat>
 
-          <p className="teks-meta" style={{ margin: 0 }}>
-            {kontrak.ringkasan}
-          </p>
+          <Lipat judul="Ringkasan kontrak">
+            <p className="teks-meta" style={{ margin: 0 }}>
+              {kontrak.ringkasan}
+            </p>
+          </Lipat>
 
-          {!isHistoryView && (
-            <div className="ps-divider-row">
-              <VisualRute
-                key={`${order.id}-${order.revision}-${orderBuyer.lat}-${orderBuyer.lng}-${order.quotas
-                  .map((q) => `${q.farmerId}:${q.commodity}:${q.kg}:${q.status}`)
-                  .join(",")}`}
-                state={state!}
-                order={order}
-              />
-            </div>
-          )}
+          {!mobile && peta}
         </div>
       </article>
     );
@@ -227,11 +251,11 @@ export default function JuriPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "ringkasan", label: `Proses Berjalan (${activeOrders.length})` },
-          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})` },
-          { key: "stok", label: `Stok Petani (${state.farmers.length})` },
-          { key: "tanam", label: "Jadwal Tanam & Cuaca" },
-          { key: "log", label: `Log Agent (${state.logs.length})` },
+          { key: "ringkasan", label: `Proses Berjalan (${activeOrders.length})`, singkat: "Proses", ikon: "pesanan", jumlah: activeOrders.length },
+          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
+          { key: "stok", label: `Stok Petani (${state.farmers.length})`, singkat: "Stok", ikon: "kelompok" },
+          { key: "tanam", label: "Jadwal Tanam & Cuaca", singkat: "Tanam", ikon: "tanam" },
+          { key: "log", label: `Log Agent (${state.logs.length})`, singkat: "Log", ikon: "log" },
         ]}
       />
 
@@ -242,8 +266,8 @@ export default function JuriPortal() {
               <div>
                 <h2 className="ps-title">Audit lintas peran &amp; tool calling</h2>
                 <p className="ps-subtitle">
-                  Pantau seluruh proses pengadaan aktif, pemecahan kuota antar-kelompok, dan rute OSRM secara
-                  menyeluruh.
+                  Pantau seluruh proses pengadaan aktif, pemecahan kuota antar-kelompok, dan lokasi desa
+                  pemasok secara menyeluruh.
                 </p>
               </div>
               <button type="button" className="btn" onClick={() => setTab("log")}>
@@ -253,7 +277,7 @@ export default function JuriPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                <Impact state={state} />
+                {!mobile && <Impact state={state} />}
                 {activeOrders.length === 0 ? (
                   <EmptyState
                     title="Tidak ada proses pesanan yang sedang berjalan."
@@ -272,8 +296,9 @@ export default function JuriPortal() {
                     }
                   />
                 ) : (
-                  activeOrders.map((order) => renderOrderCard(order, false))
+                  <DaftarPesanan orders={activeOrders} render={(order) => renderOrderCard(order, false)} />
                 )}
+                {mobile && <Impact state={state} />}
               </div>
 
               <aside className="ps-tile ps-summary" aria-label="Ringkasan audit sistem">
@@ -348,7 +373,7 @@ export default function JuriPortal() {
                     description="Pesanan yang sudah mencapai status Diterima Catering akan otomatis tercatat di tab Riwayat Pesanan."
                   />
                 ) : (
-                  historyOrders.map((order) => renderOrderCard(order, true))
+                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
                 )}
               </div>
 
@@ -586,6 +611,7 @@ export default function JuriPortal() {
                             .toLowerCase()
                             .includes(query.trim().toLowerCase()),
                         )
+                        .slice(0, mobile && !query.trim() ? batasLog : undefined)
                         .map((log) => (
                           <div key={log.id} className="log-item">
                             <div className="baris-atas">
@@ -611,6 +637,11 @@ export default function JuriPortal() {
                             </div>
                           </div>
                         ))
+                    )}
+                    {mobile && state.logs.length > batasLog && !query.trim() && (
+                      <button type="button" className="btn" onClick={() => setBatasLog((n) => n + 20)}>
+                        Tampilkan 20 catatan lagi
+                      </button>
                     )}
                   </div>
                 </section>
