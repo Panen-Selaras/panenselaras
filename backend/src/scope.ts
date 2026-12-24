@@ -149,6 +149,7 @@ export function scopeStateForUser(state: AppState, rawUser: PublicUser): ScopedA
       logs: [],
       weatherSource: state.weatherSource,
       geminiActive: state.geminiActive,
+      recipes: state.recipes.filter((r) => !r.buyerId || r.buyerId === myBuyer.id),
       groupSupplySummary: buildGroupSummary(state, myBuyer),
     };
   }

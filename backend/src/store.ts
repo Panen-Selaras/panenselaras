@@ -14,6 +14,7 @@ import {
   type PublicUser,
   type UserAccount,
 } from "./types";
+import { resepBawaan } from "./resep";
 import { computeDeadlineIso, DEFAULT_RESPONSE_MINUTES, ensureGroupSubmissions, GEMINI_ENABLED, seedInitialFlows } from "./agent";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -309,6 +310,7 @@ function emptyState(): AppState {
     users: createSeedUsers(),
     groups: structuredClone(SEED_GROUPS),
     farmers: structuredClone(SEED_FARMERS),
+    recipes: resepBawaan(),
     orders: [],
     schedules: [],
     notifications: [],
@@ -354,6 +356,8 @@ function replaceLegacyBuyerTerm(text: string): string {
 
 function normalizeState(parsed: AppState): AppState {
   parsed.geminiActive = GEMINI_ENABLED;
+  // Resep bawaan selalu mengikuti versi aplikasi, resep katering dipertahankan.
+  parsed.recipes = [...(parsed.recipes ?? []).filter((r) => r.buyerId), ...resepBawaan()];
   if (parsed.buyer.id === "mbg-magelang" || /mbg/i.test(parsed.buyer.name)) {
     parsed.buyer.id = "catering-magelang";
     parsed.buyer.name = "Usaha Catering Nusantara";
@@ -465,7 +469,7 @@ function normalizeState(parsed: AppState): AppState {
 }
 
 export class StateConflict extends Error {
-  constructor() { super("Data sudah berubah. Muat ulang dan periksa lagi sebelum menyetujui."); }
+  constructor(pesan = "Data sudah berubah. Muat ulang dan periksa lagi sebelum menyetujui.") { super(pesan); }
 }
 
 export function saveState(state: AppState): void {

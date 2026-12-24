@@ -30,6 +30,9 @@ import {
   updateFarmerStock,
 } from "./agent";
 import { allocation, clearDrafts, preview, takeDraft } from "./preview";
+import { bersihkanAsisten, hentikanSesi, jawabSesi, kirimSesi, lihatSesi, mulaiSesi, SesiHilang } from "./asisten";
+import { rapikanResep } from "./baca";
+import { hapusResep, simpanResep } from "./resep";
 import { scopeStateForUser } from "./scope";
 import {
   findUserByEmail,
@@ -107,6 +110,14 @@ type ActionBody =
   | { type: "cancelPending"; orderId: string }
   | { type: "confirmDraft"; token: string }
   | { type: "agentCommand"; prompt: string }
+  | { type: "asistenMulai"; teks: string }
+  | { type: "asistenLihat"; id: string }
+  | { type: "asistenHentikan"; id: string }
+  | { type: "asistenJawab"; id: string; versi: number; nomor?: number; isi?: string | number; items?: { commodity: Commodity; kg: number }[] }
+  | { type: "asistenKirim"; id: string; versi: number }
+  | { type: "resepSimpan"; id?: string; name: string; portions: number; items: { commodity: Commodity; kg: number }[] }
+  | { type: "resepHapus"; id: string }
+  | { type: "resepRapikan"; teks: string }
   | { type: "reset" };
 
 type RegisterBody =
@@ -344,6 +355,7 @@ export async function handleApiRequest(
         saveState(state);
       }
       let agentNote: string | undefined;
+      let setelahSimpan = () => {};
       let reference = "orderId" in body ? body.orderId : "scheduleId" in body ? body.scheduleId : "";
       let startLog = state.logs.length;
       async function addSchedule(commodity: Commodity, weeklyKg:number, yieldKgHa?:number) {
@@ -599,12 +611,44 @@ export async function handleApiRequest(
           agentNote=reference+" dikirim setelah konfirmasi.";
           break;
         }
+        case "asistenMulai":
+        case "asistenLihat":
+        case "asistenHentikan":
+        case "asistenJawab":
+        case "asistenKirim":
+        case "resepSimpan":
+        case "resepHapus":
+        case "resepRapikan": {
+          if (user.role !== "pembeli" || !user.buyerId) return { status: 403, body: { error: "Khusus pembeli." } };
+          if (body.type === "asistenMulai") return { status: 200, body: { _asisten: mulaiSesi(body.teks, user.buyerId) } };
+          if (body.type === "asistenLihat") return { status: 200, body: { _asisten: lihatSesi(body.id, user.buyerId) } };
+          if (body.type === "asistenHentikan") {
+            hentikanSesi(body.id, user.buyerId);
+            return { status: 200, body: { ok: true } };
+          }
+          if (body.type === "asistenJawab") {
+            const jawaban = jawabSesi(state, user.buyerId, body);
+            if (jawaban.simpan) saveState(state);
+            jawaban.lanjut();
+            return { status: 200, body: { _asisten: lihatSesi(body.id, user.buyerId) } };
+          }
+          if (body.type === "resepRapikan") return { status: 200, body: { _resep: rapikanResep(body.teks) } };
+          if (body.type === "asistenKirim") {
+            const hasil = kirimSesi(state, user.buyerId, body.id, body.versi);
+            reference = hasil.orderId;
+            setelahSimpan = hasil.selesai;
+            agentNote = "Pesanan terkirim.";
+          } else if (body.type === "resepSimpan") simpanResep(state, user.buyerId, body);
+          else hapusResep(state, user.buyerId, body.id);
+          break;
+        }
         case "reset": {
           if (user.role !== "juri") {
             return { status: 403, body: { error: "Hanya akun Juri Audit yang dapat mereset data demo." } };
           }
           const fresh = resetState();
           clearDrafts();
+          bersihkanAsisten();
           nextCheck.clear();
           return {
             status: 200,
@@ -620,6 +664,7 @@ export async function handleApiRequest(
 
       if (reference) for (const log of state.logs.slice(startLog)) log.reference=reference;
       saveState(state);
+      setelahSimpan();
       const scoped = scopeStateForUser(state, user);
       return {
         status: 200,
@@ -627,7 +672,7 @@ export async function handleApiRequest(
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Terjadi kesalahan.";
-      return { status: err instanceof StateConflict ? 409 : 400, body: { error: message } };
+      return { status: err instanceof StateConflict ? 409 : err instanceof SesiHilang ? 410 : 400, body: { error: message } };
     }
   }
 
