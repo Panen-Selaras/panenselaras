@@ -596,7 +596,6 @@ return (
                             .toLowerCase()
                             .includes(query.trim().toLowerCase()),
                         )
-                        .slice(0, undefined)
                         .map((log) => (<div key={log.id} className="log-item">
                             <div className="baris-atas">
                               <span className="log-tool">

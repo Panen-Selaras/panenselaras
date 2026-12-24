@@ -117,7 +117,7 @@ export function PetaniHP({ portal, state }: Props) {
         <PesananHP state={state} portal={portal} buka={l.buka} setBuka={l.setBuka} jawab={l.jawab} kosong="Belum ada pesanan. Jaga stok kebun tetap baru supaya cepat dapat bagian." />
       )}
       {l.aktif === "tanam" && <TanamHP portal={portal} state={state} jawab={l.jawab} />}
-      {l.aktif === "kebun" && (
+      {l.aktif === "kebun" && petani && (
         <section className="hp-isi">
           <h1>Kebun saya</h1>
           <KebunSaya portal={portal} state={state} petani={petani} />
