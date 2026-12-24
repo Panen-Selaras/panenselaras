@@ -1,9 +1,9 @@
 "use client";
 
-// Bagian tampilan HP: peti hasil panen, pemilih pesanan, dan ikon menu bawah.
+// Pendeteksi layar HP, ikon menu, dan gambar bahan.
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { COMMODITIES, formatTanggal, getOrderItems, type Commodity, type Order } from "@/lib/types";
+import { useSyncExternalStore, type ReactNode } from "react";
+import type { Commodity } from "@/lib/types";
 
 const KUERI_HP = "(max-width: 680px)";
 function langganan(ubah: () => void) {
@@ -20,10 +20,10 @@ export function useMobile() {
 }
 
 const IKON = {
+  jawab: "M4 5h16v11H11l-5 4v-4H4zM8.5 10.5l2.5 2.5 4.5-5",
   pesanan: "M5 4h14v17H5zM9 9h6M9 13h6",
   kelompok: "M12 21v-9M12 13C12 8 8 6 4 6c0 5 3 8 8 7zM12 11c0-5 4-7 8-7 0 5-3 8-8 7z",
   belanja: "M3 4h3l2 11h10l2-8H7M9 18.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2M17 18.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
-  riwayat: "M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2",
   tanam: "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4",
   lokasi: "M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5",
   anggota: "M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 5.5a3.3 3.3 0 0 1 0 6.3M18 14.5c2 .8 3.2 2.7 3.5 5.5",
@@ -118,202 +118,5 @@ export function GambarBahan({ commodity, className = "gambar-bahan" }: { commodi
     <svg className={className} viewBox="-48 -50 96 96" aria-hidden="true">
       {BAHAN[commodity]}
     </svg>
-  );
-}
-
-const TUMPUKAN: [number, number, number, number][] = [
-  [100, 82, -14, 1.05],
-  [292, 84, 12, 1.05],
-  [168, 64, 8, 1.05],
-  [230, 72, -10, 1.05],
-  [136, 98, 14, 0.95],
-  [262, 100, -6, 0.95],
-  [200, 98, 4, 1],
-];
-
-/** Peti kayu berisi bahan yang benar-benar ada di pesanan. */
-export function PetiPanen({ bahan }: { bahan: Commodity[] }) {
-  return (
-    <svg className="peti-panen" viewBox="0 0 390 206" aria-hidden="true">
-      {(bahan.length ? TUMPUKAN : []).map(([x, y, putar, skala], i) => (
-        <g key={i} transform={`translate(${x} ${y}) rotate(${putar}) scale(${skala})`}>
-          {BAHAN[bahan[i % bahan.length]]}
-        </g>
-      ))}
-      <path d="M44 102H346L332 220H58Z" fill="#a96a2c" />
-      <path d="M40 100H350V130H43Z" fill="#dda052" />
-      <path d="M48 140H342L339 168H51Z" fill="#cf8f42" />
-      <path d="M53 178H337L334 206H56Z" fill="#c08036" />
-      <path d="M62 100H84L94 220H74ZM306 100H328L316 220H296Z" fill="#8a5420" />
-      <path d="M75 115h.1M316 115h.1M80 154h.1M311 154h.1" stroke="#5b3510" strokeWidth="6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-const LANGKAH = ["Ketua", "Petani", "Harga", "Kontrak", "Kirim"];
-const LANGKAH_AKTIF: Partial<Record<Order["status"], number>> = {
-  "menunggu-persetujuan-ketua": 0,
-  "menunggu-kuota": 1,
-  "menunggu-konfirmasi-pembeli": 1,
-  "menunggu-ketua": 2,
-  "menunggu-kontrak": 3,
-  "kontrak-terbit": 4,
-};
-
-/** Jejak pesanan: siapa yang sudah menjawab dan giliran siapa sekarang. */
-function JejakPesanan({ order }: { order: Order }) {
-  const kini = order.deliveryStatus === "diterima" ? LANGKAH.length : LANGKAH_AKTIF[order.status];
-  if (kini === undefined) return null;
-  return (
-    <ol className="jejak" aria-label="Jejak pesanan">
-      {LANGKAH.map((nama, i) => (
-        <li key={nama} className={i < kini ? "lewat" : i === kini ? "kini" : ""} aria-current={i === kini ? "step" : undefined}>
-          {nama}
-          {i < kini && <span className="visually-hidden"> selesai</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-const kgTeks = (kg: number) => `${kg.toLocaleString("id-ID")} kg`;
-
-/** Kepala pesanan di HP: jumlah, bahan, jadwal, nilai, status, dan petinya. */
-export function KepalaPesanan({
-  order,
-  items,
-  keterangan,
-  lencana,
-}: {
-  order: Order;
-  items: { commodity: Commodity; totalKg: number }[];
-  keterangan: string;
-  lencana: ReactNode;
-}) {
-  const total = items.reduce((s, i) => s + i.totalKg, 0);
-  return (
-    <header className="kepala-pesanan">
-      <div className="kepala-lencana">{lencana}</div>
-      <h2>
-        {items.length === 1
-          ? `${kgTeks(total)} ${COMMODITIES[items[0].commodity].label}`
-          : items.length
-            ? `${kgTeks(total)}, ${items.length} bahan`
-            : "Tidak ada kuota"}
-      </h2>
-      {items.length > 1 && (
-        <p>{items.map((i) => `${COMMODITIES[i.commodity].label} ${kgTeks(i.totalKg)}`).join(", ")}</p>
-      )}
-      <p>{keterangan}</p>
-      <p className="kepala-nomor">
-        {order.id}, revisi {order.revision}
-        {order.contractNo ? `, kontrak ${order.contractNo}` : ""}
-      </p>
-      <JejakPesanan order={order} />
-      <PetiPanen bahan={items.map((i) => i.commodity)} />
-    </header>
-  );
-}
-
-function labelRingkas(order: Order) {
-  const items = getOrderItems(order);
-  return items.length === 1 ? COMMODITIES[items[0].commodity].label : `${items.length} bahan`;
-}
-
-/** Desktop: semua kartu berurutan. HP: satu pesanan sekali lihat agar halaman tidak memanjang. */
-export function DaftarPesanan({
-  orders,
-  riwayat = false,
-  perluAksi,
-  render,
-}: {
-  orders: Order[];
-  riwayat?: boolean;
-  perluAksi?: (order: Order) => boolean;
-  render: (order: Order) => ReactNode;
-}) {
-  const mobile = useMobile();
-  const [pilih, setPilih] = useState(() => (riwayat ? "" : (orders.find((o) => perluAksi?.(o)) ?? orders[0]).id));
-  const barisRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    // Geser baris pilihan saja (bukan halaman) agar pesanan aktif selalu terlihat.
-    const baris = barisRef.current;
-    const aktif = baris?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (baris && aktif) baris.scrollLeft = aktif.offsetLeft - (baris.clientWidth - aktif.offsetWidth) / 2;
-  }, [pilih, mobile]);
-  if (!mobile) return <>{orders.map(render)}</>;
-
-  const terpilih = orders.find((o) => o.id === pilih);
-  if (riwayat && !terpilih) {
-    return (
-      <ul className="daftar-riwayat">
-        {orders.map((o) => (
-          <li key={o.id}>
-            <button type="button" onClick={() => setPilih(o.id)}>
-              <GambarBahan commodity={getOrderItems(o)[0]?.commodity ?? o.commodity} />
-              <span>
-                <strong>
-                  {labelRingkas(o)}, {kgTeks(o.totalKg)}
-                </strong>
-                <small>
-                  {o.id}, {formatTanggal(o.deliveryDate)}
-                </small>
-              </span>
-              <span className={`badge ${o.status === "gagal" ? "badge-gagal" : "badge-disetujui"}`}>
-                {o.status === "gagal" ? "Batal" : "Diterima"}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <div className="deck-pesanan">
-      {riwayat ? (
-        <div className="deck-pilih">
-          <button type="button" onClick={() => setPilih("")}>
-            Kembali ke semua riwayat
-          </button>
-        </div>
-      ) : (
-        orders.length > 1 && (
-          <div className="deck-pilih" ref={barisRef} role="group" aria-label="Pilih pesanan">
-            {orders.map((o) => {
-              const aktif = o === (terpilih ?? orders[0]);
-              return (
-                <button key={o.id} type="button" aria-pressed={aktif} onClick={() => setPilih(o.id)}>
-                  {labelRingkas(o)} {kgTeks(o.totalKg)}
-                  {perluAksi?.(o) && <span className="deck-perlu">Perlu dijawab</span>}
-                </button>
-              );
-            })}
-          </div>
-        )
-      )}
-      {render(terpilih ?? orders[0])}
-    </div>
-  );
-}
-
-/** Di HP isi dilipat; di desktop tampil seperti biasa. */
-export function Lipat({
-  judul,
-  buka = false,
-  kartu = false,
-  children,
-}: {
-  judul: string;
-  buka?: boolean;
-  kartu?: boolean;
-  children: ReactNode;
-}) {
-  const mobile = useMobile();
-  if (!mobile) return <>{children}</>;
-  return (
-    <details className={`lipat${kartu ? " lipat-kartu" : ""}`} open={buka || undefined}>
-      <summary>{judul}</summary>
-      <div className="lipat-isi">{children}</div>
-    </details>
   );
 }

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { susunKartu, berlaku, kunciDraf, kgSah, hargaSah, jangkauanHarga, statusPesanan } = require("../.uji/kartu.js");
+const { susunKartu, berlaku, kunciDraf, kgSah, hargaSah, jangkauanHarga, statusPesanan, gabungCatatan } = require("../.uji/kartu.js");
 const { WARNA } = require("../.uji/warna.js");
 
 const KINI = new Date("2026-12-24T03:00:00Z");
@@ -115,6 +115,7 @@ test("catering: kontrak dan barang sampai", () => {
   const q = [kuota("bayam", 60, { status: "disetujui", pricePerKg: 7000 })];
   const [k] = susunKartu(data("pembeli", [pesanan({ status: "menunggu-kontrak", quotas: q })]), KINI);
   assert.equal(k.tanya, "Sepakat Rp420.000?");
+  assert.deepEqual(k.rincian, [{ nama: "Bayam 60 kg", harga: "Rp7.000/kg" }]);
   assert.deepEqual(jenis(data("pembeli", [pesanan({ status: "kontrak-terbit", deliveryStatus: "dalam-perjalanan" })])), ["sampai"]);
   assert.deepEqual(jenis(data("pembeli", [pesanan({ status: "kontrak-terbit", deliveryStatus: "dijemput" })])), []);
   assert.deepEqual(jenis(data("pembeli", [pesanan({ status: "kontrak-terbit", deliveryStatus: "diterima" })])), []);
@@ -170,4 +171,9 @@ test("warna bahan terbaca, juga di atas tombol kedua", () => {
     assert.ok(kontras(kanal(latar), kanal(teks)) >= 4.5, bahan);
     assert.ok(kontras(kanal(latar).map((v) => v * 0.6 + 102), kanal(teks)) >= 4.5, bahan + " tombol");
   }
+});
+
+test("catatan yang sama dari beberapa kelompok hanya ditulis sekali", () => {
+  assert.equal(gabungCatatan(["Siap jemput.", "Siap jemput.", undefined, "Panen pagi"]), "Siap jemput. Panen pagi.");
+  assert.equal(gabungCatatan([undefined, " "]), undefined);
 });

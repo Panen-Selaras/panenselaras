@@ -18,8 +18,8 @@ import {
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
 import LokasiPanen, { kelompokkanDesa, PetaDesa } from "../LokasiPanen";
-import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
-import { KartuTanam, Kios, RakStok, RingkasHP } from "../components/PanenHP";
+import { useMobile } from "../components/Panen";
+import { PembeliHP } from "../components/hp/Portal";
 import {
   Angka,
   BadgeStatus,
@@ -44,16 +44,6 @@ import {
 
 type PembeliTab = "pesanan" | "riwayat" | "tanam" | "lokasi" | "kelompok" | "belanja";
 
-/** Pesanan yang sedang menunggu keputusan pembeli. */
-function pembeliPerluAksi(order: Order) {
-  return (
-    order.status === "menunggu-konfirmasi-pembeli" ||
-    order.status === "menunggu-kontrak" ||
-    (order.status === "kontrak-terbit" && order.deliveryStatus === "dalam-perjalanan") ||
-    (order.status !== "gagal" && Object.values(order.groupSubmissions ?? {}).some((s) => s.negotiationPendingBuyer))
-  );
-}
-
 interface OrderDraftItem {
   commodity: Commodity;
   totalKg: number;
@@ -61,11 +51,13 @@ interface OrderDraftItem {
 }
 
 export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?: PembeliTab }) {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
-    usePortalState("pembeli");
+  const portal = usePortalState("pembeli");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
   const mobile = useMobile();
   const [tab, setTab] = useState<PembeliTab>(initialTab);
   const [shopping, setShopping] = useState<ShoppingLine[]>([]);
+  /** Daftar yang disusun sebelum masuk ikut terbawa. */
+  const [bawaan, setBawaan] = useState(false);
 
   useEffect(() => {
     if (!state) return;
@@ -73,6 +65,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
     if (draft.length) {
       setShopping(draft);
       setTab("belanja");
+      setBawaan(true);
       saveGuestCart([]);
     }
   }, [state?.user.id]);
@@ -128,6 +121,19 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
         message="Server tidak mengembalikan data pengadaan untuk akun ini. Coba muat ulang atau masuk kembali."
         onRetry={() => void reload()}
         busy={busy}
+      />
+    );
+  }
+
+  if (mobile) {
+    return (
+      <PembeliHP
+        key={bawaan ? "bawaan" : "awal"}
+        portal={portal}
+        state={state}
+        awal={bawaan || initialTab !== "pesanan" ? "pesan" : "jawab"}
+        baris={shopping}
+        ubahBaris={setShopping}
       />
     );
   }
@@ -189,13 +195,10 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
 
     const pendingNegoSubs = submissions.filter((s) => s.negotiationPendingBuyer);
 
-    const perluAksi = pembeliPerluAksi(order);
-    // Di HP, keputusan yang ditunggu tampil lebih dulu daripada peta.
-    const petaDiAtas = mobile && !perluAksi;
     const peta = !isHistoryView && state!.farmers.length > 0 && (
       <div className="ps-divider-row blok-lokasi">
         <h3 className="sub-judul">Lokasi catering dan desa pemasok</h3>
-        <LokasiPanen state={state!} order={order} bagian={mobile ? "peta" : "semua"} />
+        <LokasiPanen state={state!} order={order} bagian={"semua"} />
       </div>
     );
     const lencana = (
@@ -240,18 +243,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
 
     return (
       <article key={order.id} className="ps-tile kartu-pesanan">
-        {mobile && (
-          <KepalaPesanan
-            order={order}
-            items={items}
-            keterangan={`Kirim ${formatTanggal(order.deliveryDate)}, ${formatRupiah(bagiHasil.totalNilai)}`}
-            lencana={lencana}
-          />
-        )}
         <div className="ps-tile-body">
-          {mobile && <LokasiPanen state={state!} order={order} bagian="porsi" />}
-          {petaDiAtas && peta}
-          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -268,7 +260,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
             </div>
             {lencana}
           </div>
-          )}
 
           <div className="ps-chips">
             <span>Total {formatRupiah(bagiHasil.totalNilai)}</span>
@@ -310,9 +301,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
           )}
 
           {order.aiSummary && (
-            <Lipat judul="Catatan agen">
-              <p className="ps-note">{order.aiSummary}</p>
-            </Lipat>
+            <p className="ps-note">{order.aiSummary}</p>
           )}
 
           {order.status === "menunggu-persetujuan-ketua" ? (
@@ -347,10 +336,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
               </button>
             </div>
           ) : (
-            <Lipat
-              judul={`Persetujuan petani, ${setujuCount} dari ${aktifQuotas.length} setuju`}
-              buka={order.status === "menunggu-kuota"}
-            >
             <div className="ps-divider-row">
               <h3 className="sub-judul" style={{ margin: "0 0 0.5rem" }}>
                 Progres Persetujuan Petani ({setujuCount} dari {aktifQuotas.length} kuota setuju)
@@ -384,7 +369,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 })}
               </div>
             </div>
-            </Lipat>
           )}
 
           {order.status === "menunggu-kuota" && (
@@ -720,11 +704,9 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 </div>
               )}
 
-              <Lipat judul="Ringkasan kontrak">
-                <p className="redup" style={{ fontWeight: 500 }}>
+              <p className="redup" style={{ fontWeight: 500 }}>
                   {kontrak.ringkasan}
                 </p>
-              </Lipat>
 
               {order.status === "menunggu-ketua" && pendingNegoSubs.length > 0 && (
                 <div style={{ display: "grid", gap: "0.85rem", marginBottom: "0.75rem" }}>
@@ -980,7 +962,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
             </div>
           )}
 
-          {!petaDiAtas && peta}
+          {peta}
         </div>
       </article>
     );
@@ -1001,12 +983,12 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "pesanan", label: `Proses Berjalan (${activeOrders.length})`, singkat: "Pesanan", ikon: "pesanan", jumlah: activeOrders.length },
-          { key: "kelompok", label: "Kelompok Tani", singkat: "Kelompok", ikon: "kelompok" },
-          { key: "belanja", label: `Daftar Belanja (${shopping.length})`, singkat: "Belanja", ikon: "belanja", jumlah: shopping.length },
-          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
-          { key: "tanam", label: "Rencana Tanam", singkat: "Rencana tanam", ikon: "tanam" },
-          { key: "lokasi", label: "Lokasi & Pasokan", singkat: "Lokasi & pasokan", ikon: "lokasi" },
+          { key: "pesanan", label: `Proses Berjalan (${activeOrders.length})` },
+          { key: "kelompok", label: "Kelompok Tani" },
+          { key: "belanja", label: `Daftar Belanja (${shopping.length})` },
+          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})` },
+          { key: "tanam", label: "Rencana Tanam" },
+          { key: "lokasi", label: "Lokasi & Pasokan" },
         ]}
       />
 
@@ -1070,10 +1052,9 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={activeOrders} perluAksi={pembeliPerluAksi} render={(order) => renderOrderCard(order, false)} />
+                  activeOrders.map((order) => renderOrderCard(order, false))
                 )}
 
-                <Lipat judul="Buat pesanan langsung" kartu>
                 <section className="ps-tile">
                   <div className="ps-tile-body">
                     <h2 className="judul-seksi" style={{ margin: 0 }}>
@@ -1202,21 +1183,11 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                     </form>
                   </div>
                 </section>
-                </Lipat>
 
-                <Lipat judul="Asisten pengadaan" kartu>
-                  <Procurement busy={busy} act={act} />
-                </Lipat>
+                <Procurement busy={busy} act={act} />
               </div>
 
-              {mobile ? (
-<RingkasHP state={state} isi={[
-  { label: "Berjalan", nilai: String(activeOrders.length) },
-  { label: "Selesai", nilai: String(selesaiDiambilCount) },
-  { label: "Nilai aktif", nilai: `Rp${totalNilaiAktif.toLocaleString("id-ID")}` },
-]} />
-) : (
-<aside className="ps-tile ps-summary" aria-label="Ringkasan pengadaan pembeli">
+              <aside className="ps-tile ps-summary" aria-label="Ringkasan pengadaan pembeli">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan pengadaan
@@ -1252,7 +1223,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -1284,12 +1254,11 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
+                  historyOrders.map((order) => renderOrderCard(order, true))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Catatan riwayat
@@ -1308,7 +1277,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -1332,10 +1300,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                     description="Isi kebutuhan komoditas mingguan di panel samping untuk membuat rencana tanam berselang."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => mobile ? (
-<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={(i) => farmerName(i.farmerId)} />
-) : (
-<article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -1367,13 +1332,11 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
-              <Lipat judul="Ajukan kebutuhan tanam" kartu buka={state.schedules.length === 0}>
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ajukan kebutuhan tanam
@@ -1418,7 +1381,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
-</Lipat>
             </div>
           </div>
         )}
@@ -1460,12 +1422,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   />
                 ) : (
                   <div className="grid grid-2">
-                    {state.groupSupplySummary.map((g, idx) => mobile ? (
-<Kios key={g.groupId} urutan={idx} nama={g.groupName} keterangan={`${g.jarakKm} km dari dapur, ${g.farmerCount} petani, ketua ${g.leaderName}`} stok={g.stockByCommodity}>
-<RakStok stok={g.stockByCommodity} />
-</Kios>
-) : (
-<section key={g.groupId} className="ps-tile">
+                    {state.groupSupplySummary.map((g, idx) => (<section key={g.groupId} className="ps-tile">
                         <FieldArt index={idx} />
                         <div className="ps-tile-body">
                           <span className="teks-meta">
@@ -1484,14 +1441,12 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                             ))}
                           </div>
                         </div>
-                      </section>
-                    ))}
+                      </section>))}
                   </div>
                 )}
               </div>
 
-              <Lipat judul="Ubah lokasi catering" kartu>
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Lokasi usaha catering
@@ -1556,7 +1511,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
-</Lipat>
             </div>
           </div>
         )}

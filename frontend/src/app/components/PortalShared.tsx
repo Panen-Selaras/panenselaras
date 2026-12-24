@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ikon, type NamaIkon, PetiPanen } from "./Panen";
 import { isOrderHistory, type DeliveryStatus, type PublicUser, type Role, type ScopedAppState, type WeatherWeek } from "@/lib/types";
 
 export const LOCATION_PRESETS = [
@@ -315,14 +314,14 @@ const ROLE_LABEL: Record<Role, string> = {
   juri: "Portal Audit Juri",
 };
 
-const ROLE_SHORT: Record<Role, string> = {
+export const ROLE_SHORT: Record<Role, string> = {
   pembeli: "Pembeli Catering",
   ketua: "Ketua Kelompok",
   petani: "Petani Mitra",
   juri: "Audit Juri",
 };
 
-const ROLE_HOME: Record<Role, string> = {
+export const ROLE_HOME: Record<Role, string> = {
   pembeli: "/pembeli",
   ketua: "/ketua",
   petani: "/petani",
@@ -397,34 +396,28 @@ export function GuestHeader({
           <p>{subtitle}</p>
         </div>
       </Link>
-      <nav className="topbar-nav nav-tamu" aria-label="Menu utama">
+      <nav className="topbar-nav" aria-label="Menu utama">
         <Link href="/" className={`nav-link${activeNav === "katalog" ? " aktif" : ""}`}>
-          <Ikon nama="belanja" />
           Katalog
         </Link>
         <Link href="/tentang" className={`nav-link${activeNav === "tentang" ? " aktif" : ""}`}>
-          <Ikon nama="info" />
           Cara kerja
         </Link>
         {user ? (
           <>
             <Link href={ROLE_HOME[user.role]} className="btn btn-utama">
-              <Ikon nama="pesanan" />
               Buka {ROLE_SHORT[user.role]}
             </Link>
             <Link href="/login" className="chip-akun">
-              <Ikon nama="akun" />
               Ganti akun
             </Link>
           </>
         ) : (
           <>
             <Link href="/login" className={`chip-akun${activeNav === "login" ? " aktif" : ""}`}>
-              <Ikon nama="akun" />
               Masuk
             </Link>
             <Link href="/login?mode=register" className="btn btn-utama">
-              <Ikon nama="anggota" />
               Daftar akun
             </Link>
           </>
@@ -600,39 +593,12 @@ export function PortalTabs<T extends string>({
   onChange,
   ariaLabel,
 }: {
-  /** `label` dipakai di desktop; `singkat`, `ikon`, dan `jumlah` dipakai menu bawah di HP. */
-  tabs: { key: T; label: string; singkat: string; ikon: NamaIkon; jumlah?: number }[];
+  tabs: { key: T; label: string }[];
   activeTab: T;
   onChange: (key: T) => void;
   ariaLabel: string;
 }) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const navRef = useRef<HTMLElement | null>(null);
-  const [lainBuka, setLainBuka] = useState(false);
-  // Menu bawah memuat paling banyak lima tombol; sisanya masuk "Lainnya".
-  const batas = tabs.length > 5 ? 4 : tabs.length;
-  const lainAktif = tabs.findIndex((t) => t.key === activeTab) >= batas;
-
-  useEffect(() => {
-    if (!lainBuka) return;
-    const tutup = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !navRef.current?.contains(e.target as Node)) {
-        setLainBuka(false);
-      }
-    };
-    document.addEventListener("mousedown", tutup);
-    document.addEventListener("keydown", tutup);
-    return () => {
-      document.removeEventListener("mousedown", tutup);
-      document.removeEventListener("keydown", tutup);
-    };
-  }, [lainBuka]);
-
-  const pindah = (key: T) => {
-    setLainBuka(false);
-    onChange(key);
-    if (window.matchMedia("(max-width: 680px)").matches) window.scrollTo({ top: 0 });
-  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx: number | null = null;
@@ -644,59 +610,37 @@ export function PortalTabs<T extends string>({
     if (nextIdx !== null) {
       e.preventDefault();
       const target = tabs[nextIdx];
-      pindah(target.key);
-      if (nextIdx >= batas) setLainBuka(true);
+      onChange(target.key);
       tabRefs.current[nextIdx]?.focus();
     }
   };
 
-  const tombol = (t: (typeof tabs)[number], idx: number) => {
-    const selected = activeTab === t.key;
-    return (
-      <button
-        key={t.key}
-        ref={(el) => {
-          tabRefs.current[idx] = el;
-        }}
-        type="button"
-        role="tab"
-        id={`tab-${t.key}`}
-        aria-selected={selected}
-        aria-controls={`panel-${t.key}`}
-        tabIndex={selected ? 0 : -1}
-        className={`tab${selected ? " aktif" : ""}`}
-        onClick={() => pindah(t.key)}
-        onKeyDown={(e) => handleKeyDown(e, idx)}
-      >
-        <Ikon nama={t.ikon} />
-        <span className="tab-panjang">{t.label}</span>
-        <span className="tab-singkat">{t.singkat}</span>
-        {t.jumlah ? <span className="tab-jumlah">{t.jumlah}</span> : null}
-      </button>
-    );
-  };
-
   return (
-    <nav aria-label={ariaLabel} className="nav-portal" ref={navRef}>
+    <nav aria-label={ariaLabel}>
       <div className="tabs" role="tablist" aria-label={ariaLabel}>
-        {tabs.slice(0, batas).map(tombol)}
-        {batas < tabs.length && (
-          <div className={`tabs-lain${lainBuka ? " buka" : ""}`} role="presentation">
-            {tabs.slice(batas).map((t, i) => tombol(t, batas + i))}
-          </div>
-        )}
+        {tabs.map((t, idx) => {
+          const selected = activeTab === t.key;
+          return (
+            <button
+              key={t.key}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${t.key}`}
+              aria-selected={selected}
+              aria-controls={`panel-${t.key}`}
+              tabIndex={selected ? 0 : -1}
+              className={`tab${selected ? " aktif" : ""}`}
+              onClick={() => onChange(t.key)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
-      {batas < tabs.length && (
-        <button
-          type="button"
-          className={`tab tab-lainnya${lainAktif ? " aktif" : ""}`}
-          aria-expanded={lainBuka}
-          onClick={() => setLainBuka((v) => !v)}
-        >
-          <Ikon nama="lainnya" />
-          Lainnya
-        </button>
-      )}
     </nav>
   );
 }
@@ -809,7 +753,6 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state" role="status">
-      <PetiPanen bahan={[]} />
       <strong>{title}</strong>
       <p className="redup" style={{ margin: 0, maxWidth: "52ch" }}>
         {description}

@@ -16,8 +16,8 @@ import {
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity } from "@/lib/client-tools";
 import LokasiPanen from "../LokasiPanen";
-import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
-import { KartuTanam, RakBersama, RingkasHP, StokPetani } from "../components/PanenHP";
+import { useMobile } from "../components/Panen";
+import { KetuaHP } from "../components/hp/Portal";
 import {
   Angka,
   BadgeStatus,
@@ -42,8 +42,8 @@ import {
 type KetuaTab = "validasi" | "riwayat" | "anggota" | "tanam";
 
 export default function KetuaPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
-    usePortalState("ketua");
+  const portal = usePortalState("ketua");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
   const mobile = useMobile();
   const [tab, setTab] = useState<KetuaTab>("validasi");
   const [chairItemPrices, setChairItemPrices] = useState<Record<string, Partial<Record<Commodity, number>>>>({});
@@ -53,17 +53,6 @@ export default function KetuaPortal() {
   const [sWeekly, setSWeekly] = useState(80);
   const [memberQuery, setMemberQuery] = useState("");
   const [readyFilter, setReadyFilter] = useState<"" | "siap" | "belum">("");
-
-  /** Pesanan yang menunggu tindakan ketua kelompok ini. */
-  function ketuaPerluAksi(order: Order) {
-    const sub = state?.user.groupId ? order.groupSubmissions?.[state.user.groupId] : undefined;
-    const kirim = sub?.deliveryStatus && sub.deliveryStatus !== "belum" ? sub.deliveryStatus : order.deliveryStatus;
-    return (
-      (order.status === "menunggu-persetujuan-ketua" && !sub?.orderAccepted) ||
-      (order.status === "menunggu-ketua" && sub?.status !== "diajukan") ||
-      (order.status === "kontrak-terbit" && ["belum", "disiapkan", "dijemput"].includes(kirim))
-    );
-  }
 
   if (loading && !state) {
     return <PortalLoadingState label="Memuat Portal Ketua Kelompok..." />;
@@ -91,6 +80,8 @@ export default function KetuaPortal() {
       />
     );
   }
+
+  if (mobile) return <KetuaHP portal={portal} state={state} />;
 
   const myGroup = state.groups.find((g) => g.id === state.user.groupId) ?? state.groups[0];
   const myFarmers = state.farmers.filter((f) => f.groupId === state.user.groupId);
@@ -179,14 +170,13 @@ export default function KetuaPortal() {
       return comQuotas.some((q) => (q.pricePerKg ?? firstPrice) !== draft);
     });
 
-    const petaDiAtas = mobile && !ketuaPerluAksi(order);
     const nilaiKelompok = order.quotas
       .filter((q) => q.status !== "keluar")
       .reduce((n, q) => n + q.kg * getPriceForCommodity(order, q.commodity ?? order.commodity, q), 0);
     const peta = !isHistoryView && order.quotas.some((q) => q.status !== "keluar" && q.kg > 0) && (
       <div className="ps-divider-row blok-lokasi">
         <h3 className="sub-judul">Lokasi {orderBuyer.name} dan desa anggota</h3>
-        <LokasiPanen state={state!} order={order} bagian={mobile ? "peta" : "semua"} />
+        <LokasiPanen state={state!} order={order} bagian={"semua"} />
       </div>
     );
     const lencana = (
@@ -195,7 +185,7 @@ export default function KetuaPortal() {
                 <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
               )}
               {order.status === "menunggu-kuota" && <DeadlineBadge deadlineAt={order.quotaDeadlineAt} />}
-              {!mobile && myGroup && <span className="badge badge-info">{myGroup.name}</span>}
+              {myGroup && <span className="badge badge-info">{myGroup.name}</span>}
               {isHistoryView && order.deliveryStatus === "diterima" ? (
                 <BadgeStatus status="diterima" />
               ) : (
@@ -209,20 +199,7 @@ export default function KetuaPortal() {
         key={order.id}
         className={`ps-tile kartu-pesanan${butuhPersetujuanMasuk || butuhAksiHarga ? " is-priority" : ""}`}
       >
-        {mobile && (
-          <KepalaPesanan
-            order={order}
-            items={items}
-            keterangan={`Untuk ${orderBuyer.name}, kirim ${formatTanggal(order.deliveryDate)}${
-              nilaiKelompok ? `. Bagian kelompok ${formatRupiah(nilaiKelompok)}` : ""
-            }`}
-            lencana={lencana}
-          />
-        )}
         <div className="ps-tile-body">
-          {mobile && order.quotas.length > 0 && <LokasiPanen state={state!} order={order} bagian="porsi" />}
-          {petaDiAtas && peta}
-          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -236,7 +213,6 @@ export default function KetuaPortal() {
             </div>
             {lencana}
           </div>
-          )}
 
           {order.status === "menunggu-kuota" && (
             <div className="ps-note">
@@ -263,9 +239,7 @@ export default function KetuaPortal() {
           )}
 
           {order.aiSummary && (
-            <Lipat judul="Catatan agen">
-              <p className="ps-note">{order.aiSummary}</p>
-            </Lipat>
+            <p className="ps-note">{order.aiSummary}</p>
           )}
 
           {order.status === "menunggu-persetujuan-ketua" ? (
@@ -560,11 +534,9 @@ export default function KetuaPortal() {
                 </h3>
                 <BadgeStatus status={order.status} />
               </div>
-              <Lipat judul="Ringkasan kontrak">
-                <p className="redup" style={{ fontWeight: 500 }}>
+              <p className="redup" style={{ fontWeight: 500 }}>
                   {kontrak.ringkasan}
                 </p>
-              </Lipat>
               {order.status === "menunggu-kontrak" && myGroupCommodities.length > 0 && !isHistoryView && (
                 <div style={{ marginTop: "0.65rem" }}>
                   <button
@@ -690,7 +662,7 @@ export default function KetuaPortal() {
             </div>
           )}
 
-          {!petaDiAtas && peta}
+          {peta}
         </div>
       </article>
     );
@@ -711,10 +683,10 @@ export default function KetuaPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "validasi", label: `Orderan & Kirim (${activeOrders.length})`, singkat: "Orderan", ikon: "pesanan", jumlah: activeOrders.length },
-          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
-          { key: "anggota", label: `Anggota & Stok (${myFarmers.length})`, singkat: "Anggota", ikon: "anggota" },
-          { key: "tanam", label: "Rencana Tanam Kelompok", singkat: "Tanam", ikon: "tanam" },
+          { key: "validasi", label: `Orderan & Kirim (${activeOrders.length})` },
+          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})` },
+          { key: "anggota", label: `Anggota & Stok (${myFarmers.length})` },
+          { key: "tanam", label: "Rencana Tanam Kelompok" },
         ]}
       />
 
@@ -753,18 +725,11 @@ export default function KetuaPortal() {
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={activeOrders} perluAksi={ketuaPerluAksi} render={(order) => renderOrderCard(order, false)} />
+                  activeOrders.map((order) => renderOrderCard(order, false))
                 )}
               </div>
 
-              {mobile ? (
-<RingkasHP state={state} isi={[
-  { label: "Perlu setuju", nilai: String(menungguPersetujuanMasukCount) },
-  { label: "Perlu harga", nilai: String(menungguKetuaCount) },
-  { label: "Kontrak aktif", nilai: String(kontrakAktif) },
-]} />
-) : (
-<aside className="ps-tile ps-summary" aria-label="Ringkasan operasional kelompok">
+              <aside className="ps-tile ps-summary" aria-label="Ringkasan operasional kelompok">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     {myGroup?.name ?? "Kelompok Anda"}
@@ -806,7 +771,6 @@ export default function KetuaPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -815,7 +779,7 @@ export default function KetuaPortal() {
           <div role="tabpanel" id="panel-riwayat" aria-labelledby="tab-riwayat">
             <div className="ps-head">
               <div>
-                <h2 className="ps-title">Riwayat selesai{mobile ? "" : ` (${myGroup?.name})`}</h2>
+                <h2 className="ps-title">Riwayat selesai{` (${myGroup?.name})`}</h2>
                 <p className="ps-subtitle">
                   Daftar pesanan yang sudah selesai dikirim dan diterima oleh Pembeli Usaha Catering (atau dibatalkan).
                 </p>
@@ -838,12 +802,11 @@ export default function KetuaPortal() {
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
+                  historyOrders.map((order) => renderOrderCard(order, true))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan riwayat
@@ -857,7 +820,6 @@ export default function KetuaPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -866,7 +828,7 @@ export default function KetuaPortal() {
           <div role="tabpanel" id="panel-anggota" aria-labelledby="tab-anggota">
             <div className="ps-head">
               <div>
-                <h2 className="ps-title">Anggota &amp; stok {!mobile && myGroup?.name}</h2>
+                <h2 className="ps-title">Anggota &amp; stok {myGroup?.name}</h2>
                 <p className="ps-subtitle">
                   Data stok diperbarui langsung oleh masing-masing petani dari Portal Petani mereka.
                 </p>
@@ -875,7 +837,6 @@ export default function KetuaPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                {mobile && !memberQuery && !readyFilter && <RakBersama judul="Gudang bersama" petani={myFarmers} />}
 <div className="ps-filters-2">
                   <input
                     type="search"
@@ -900,10 +861,7 @@ export default function KetuaPortal() {
                     title="Belum ada anggota petani sesuai pencarian."
                     description="Ubah kata kunci pencarian atau petani baru yang mendaftar ke kelompok ini akan tampil otomatis."
                   />
-                ) : mobile ? (
-<StokPetani petani={filteredFarmers} />
-) : (
-                  <div className="grid grid-2">
+                ) : (<div className="grid grid-2">
                     {filteredFarmers.map((f, idx) => (
                       <section key={f.id} className="ps-tile">
                         <FieldArt index={idx} />
@@ -930,12 +888,10 @@ export default function KetuaPortal() {
                         </div>
                       </section>
                     ))}
-                  </div>
-                )}
+                  </div>)}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Total stok kelompok
@@ -958,7 +914,6 @@ export default function KetuaPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -967,7 +922,7 @@ export default function KetuaPortal() {
           <div role="tabpanel" id="panel-tanam" aria-labelledby="tab-tanam">
             <div className="ps-head">
               <div>
-                <h2 className="ps-title">Rencana tanam {!mobile && myGroup?.name}</h2>
+                <h2 className="ps-title">Rencana tanam {myGroup?.name}</h2>
                 <p className="ps-subtitle">
                   Jadwal tanam berselang dihitung dengan prakiraan cuaca lalu dikirim ke akun petani di kelompok Anda.
                 </p>
@@ -982,31 +937,7 @@ export default function KetuaPortal() {
                     description="Gunakan formulir di panel samping untuk menyusun giliran tanam mingguan bagi anggota kelompok desa Anda."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => mobile ? (
-<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={(i) => farmerName(i.farmerId)}>
-{!schedule.coverageNote &&
-                          !schedule.chairApprovedAt &&
-                          schedule.items.some((i) => i.status === "disetujui") &&
-                          schedule.items.every((i) => i.status !== "menunggu") && (
-                            <div>
-                              <button
-                                type="button"
-                                className="btn btn-setuju"
-                                disabled={busy}
-                                onClick={() =>
-                                  act(
-                                    { type: "approveSchedule", scheduleId: schedule.id, revision: schedule.revision },
-                                    "Jadwal disetujui ketua.",
-                                  )
-                                }
-                              >
-                                Validasi jadwal kelompok
-                              </button>
-                            </div>
-                          )}
-</KartuTanam>
-) : (
-<article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -1058,13 +989,11 @@ export default function KetuaPortal() {
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
-              <Lipat judul="Susun jadwal tanam" kartu buka={state.schedules.length === 0}>
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Susun jadwal tanam
@@ -1125,7 +1054,6 @@ export default function KetuaPortal() {
                   </p>
                 </div>
               </aside>
-</Lipat>
             </div>
           </div>
         )}

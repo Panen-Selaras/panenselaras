@@ -60,10 +60,11 @@ export type KartuPanen = Dasar & Giliran & { jenis: "panen" };
 export type KartuTerima = Dasar & { jenis: "terima"; orderId: string; nilai: number; rincian: string[] };
 export type KartuHarga = Dasar & { jenis: "harga"; orderId: string; harga: HargaBahan[]; catatanKetua?: string; catatanCatering?: string };
 export type KartuSahkan = Dasar & { jenis: "sahkan"; scheduleId: string; revision: number; rincian: string[] };
-export type KartuKirim = Dasar & { jenis: "jemput" | "berangkat"; orderId: string; rincian: string[] };
+export type KartuJemput = Dasar & { jenis: "jemput"; orderId: string; rincian: string[] };
+export type KartuBerangkat = Dasar & { jenis: "berangkat"; orderId: string; rincian: string[] };
 export type KartuKurang = Dasar & { jenis: "kurang"; orderId: string; ada: number; nilai: number };
 export type KartuNego = Dasar & { jenis: "nego"; orderId: string; usulan: UsulanHarga[]; harga: HargaBahan[] };
-export type KartuKontrak = Dasar & { jenis: "kontrak"; orderId: string; harga: HargaBahan[]; catatan?: string };
+export type KartuKontrak = Dasar & { jenis: "kontrak"; orderId: string; harga: HargaBahan[]; rincian: { nama: string; harga: string }[]; catatan?: string };
 export type KartuSampai = Dasar & { jenis: "sampai"; orderId: string; rincian: string[] };
 export type Kartu =
   | KartuKuota
@@ -72,7 +73,8 @@ export type Kartu =
   | KartuTerima
   | KartuHarga
   | KartuSahkan
-  | KartuKirim
+  | KartuJemput
+  | KartuBerangkat
   | KartuKurang
   | KartuNego
   | KartuKontrak
@@ -104,6 +106,17 @@ export function namaPesanan(order: Order): string {
   const items = getOrderItems(order);
   const total = kgTeks(items.reduce((s, i) => s + i.totalKg, 0));
   return items.length === 1 ? `${total} ${PENDEK[items[0].commodity]}` : `${total}, ${items.length} bahan`;
+}
+
+/** Jumlah dan harga rata-rata tiap bahan menurut kuota yang masih berlaku. */
+export function rincianHarga(order: Order): { nama: string; harga: string }[] {
+  const baris = hitungBagiHasil(order.quotas, order).perBaris;
+  return getOrderItems(order).map((i) => {
+    const milik = baris.filter((b) => (b.commodity ?? order.commodity) === i.commodity);
+    const kg = milik.reduce((s, b) => s + b.kg, 0);
+    const rata = kg ? Math.round(milik.reduce((s, b) => s + b.nilai, 0) / kg) : i.proposedPricePerKg || i.pricePerKg;
+    return { nama: `${COMMODITIES[i.commodity].label} ${kgTeks(kg || i.totalKg)}`, harga: `${formatRupiah(rata)}/kg` };
+  });
 }
 
 const daftarBahan = (order: Order) =>
@@ -312,7 +325,7 @@ function kartuPembeli(s: ScopedAppState): Kartu[] {
     }
     if (o.status === "menunggu-kontrak") {
       const subs = Object.values(o.groupSubmissions ?? {});
-      const catatan = subs.map((x) => x.note).filter(Boolean).join(". ");
+      const catatan = gabungCatatan(subs.map((x) => x.note));
       return [{
         ...dasar,
         jenis: "kontrak",
@@ -320,7 +333,8 @@ function kartuPembeli(s: ScopedAppState): Kartu[] {
         isi: JSON.stringify([nilai, o.quotas.filter(aktif).map((q) => [q.commodity, q.kg, q.pricePerKg])]),
         tanya: `Sepakat ${formatRupiah(nilai)}?`,
         harga: hargaCatering(o),
-        catatan: catatan || undefined,
+        rincian: rincianHarga(o),
+        catatan,
       }];
     }
     const menunggu = Object.values(o.groupSubmissions ?? {}).filter((x) => x.negotiationPendingBuyer);
@@ -386,4 +400,10 @@ export function statusPesanan(order: Order, kirim = order.deliveryStatus): strin
   if (order.status !== "kontrak-terbit") return STATUS[order.status];
   if (order.deliveryStatus === "diterima") return "Sudah diterima";
   return kirim === "dijemput" ? "Sedang dijemput" : kirim === "dalam-perjalanan" ? "Dalam perjalanan" : STATUS["kontrak-terbit"];
+}
+
+/** Menyatukan catatan beberapa kelompok; yang isinya sama ditulis sekali. */
+export function gabungCatatan(catatan: (string | undefined)[]): string | undefined {
+  const isi = catatan.map((c) => c?.trim().replace(/\.+$/, "")).filter(Boolean);
+  return isi.length ? [...new Set(isi)].join(". ") + "." : undefined;
 }

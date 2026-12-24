@@ -17,8 +17,8 @@ import {
 } from "@/lib/types";
 import { getPriceForCommodity } from "@/lib/client-tools";
 import LokasiPanen from "../LokasiPanen";
-import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
-import { KartuTanam, KebunHP, RingkasHP } from "../components/PanenHP";
+import { useMobile } from "../components/Panen";
+import { PetaniHP } from "../components/hp/Portal";
 import {
   Angka,
   BadgeStatus,
@@ -39,15 +39,11 @@ import {
   WeatherGrid,
 } from "../components/PortalShared";
 
-/** Kuota yang masih menunggu jawaban petani. */
-const petaniPerluAksi = (order: Order) =>
-  order.status === "menunggu-kuota" && order.quotas.some((q) => q.status === "menunggu" && q.kg > 0);
-
 type PetaniTab = "kuota" | "riwayat" | "tanam" | "lahan";
 
 export default function PetaniPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
-    usePortalState("petani");
+  const portal = usePortalState("petani");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
   const mobile = useMobile();
   const [tab, setTab] = useState<PetaniTab>("kuota");
 
@@ -106,6 +102,8 @@ export default function PetaniPortal() {
     );
   }
 
+  if (mobile) return <PetaniHP portal={portal} state={state} />;
+
   const activeOrders = state.orders.filter((o) => !isOrderHistory(o));
   const historyOrders = state.orders.filter((o) => isOrderHistory(o));
   const stockDetails = state.farmerStockDetails ?? [];
@@ -158,16 +156,7 @@ export default function PetaniPortal() {
 
     return (
       <article key={order.id} className={`ps-tile kartu-pesanan${hasPending ? " is-priority" : ""}`}>
-        {mobile && (
-          <KepalaPesanan
-            order={order}
-            items={myActiveQuotas.map((q) => ({ commodity: q.commodity ?? order.commodity, totalKg: q.kg }))}
-            keterangan={`Untuk ${meta?.buyerName ?? "Pembeli Usaha Catering"}, kirim ${formatTanggal(order.deliveryDate)}`}
-            lencana={lencana}
-          />
-        )}
         <div className="ps-tile-body">
-          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -180,7 +169,6 @@ export default function PetaniPortal() {
             </div>
             {lencana}
           </div>
-          )}
 
           {myActiveQuotas.length > 0 ? (
             <>
@@ -713,10 +701,10 @@ export default function PetaniPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "kuota", label: `Tugas & Kuota (${activeOrders.length})`, singkat: "Tugas", ikon: "pesanan", jumlah: activeOrders.length },
-          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
-          { key: "tanam", label: "Jadwal Tanam Saya", singkat: "Tanam", ikon: "tanam" },
-          { key: "lahan", label: "Kebun Saya & Daftar Stok", singkat: "Kebun", ikon: "kelompok" },
+          { key: "kuota", label: `Tugas & Kuota (${activeOrders.length})` },
+          { key: "riwayat", label: `Riwayat Selesai (${historyOrders.length})` },
+          { key: "tanam", label: "Jadwal Tanam Saya" },
+          { key: "lahan", label: "Kebun Saya & Daftar Stok" },
         ]}
       />
 
@@ -755,20 +743,13 @@ export default function PetaniPortal() {
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={activeOrders} perluAksi={petaniPerluAksi} render={(order) => renderOrderCard(order, false)} />
+                  activeOrders.map((order) => renderOrderCard(order, false))
                 )}
 
-                {!mobile && renderDaftarStokCard(true)}
+                {renderDaftarStokCard(true)}
               </div>
 
-              {mobile ? (
-<RingkasHP state={state} isi={[
-  { label: "Kuota", nilai: `${kuotaAktifKg.toLocaleString("id-ID")} kg` },
-  { label: "Kontrak", nilai: String(kontrakSaya) },
-  { label: "Bagi hasil", nilai: `Rp${estimasiHasilSaya.toLocaleString("id-ID")}` },
-]} />
-) : (
-<aside className="ps-tile ps-summary" aria-label="Ringkasan kebun dan kuota saya">
+              <aside className="ps-tile ps-summary" aria-label="Ringkasan kebun dan kuota saya">
                 <div className="ps-tile-body">
                   <div className="ps-row">
                     <h2 className="judul-seksi" style={{ margin: 0 }}>
@@ -815,7 +796,6 @@ export default function PetaniPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -847,12 +827,11 @@ export default function PetaniPortal() {
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
+                  historyOrders.map((order) => renderOrderCard(order, true))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Catatan riwayat
@@ -866,7 +845,6 @@ export default function PetaniPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -890,17 +868,7 @@ export default function PetaniPortal() {
                     description="Saat Pembeli Usaha Catering atau Ketua Kelompok menyusun jadwal tanam baru, giliran tanam Anda akan tampil di sini beserta prakiraan cuaca."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => mobile ? (
-<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={() => "Giliran Anda"}>
-{schedule.items.map((item, i) => (
-  <div key={item.slotId ?? i}>
-    <p>Tanam {formatTanggal(item.plantDate)}, panen {item.kg} kg pada {formatTanggal(item.harvestDate)}.</p>
-    {aksiGiliran(schedule, item)}
-  </div>
-))}
-</KartuTanam>
-) : (
-<article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -935,13 +903,11 @@ export default function PetaniPortal() {
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan tanam
@@ -959,7 +925,6 @@ export default function PetaniPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -977,26 +942,7 @@ export default function PetaniPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                {mobile ? (
-<KebunHP
-  nilai={stockValues}
-  ubah={(c, kg) => setStockValues((prev) => ({ ...prev, [c]: kg }))}
-  rincian={stockDetails}
-  siap={readyForHarvest}
-  setSiap={setReadyForHarvest}
-  lahan={landHa}
-  setLahan={setLandHa}
-  busy={busy}
-  simpan={() =>
-    void act(
-      { type: "updateStock", landHa, readyForHarvest, stock: stockValues },
-      `Data kebun & daftar stok disimpan (${readyForHarvest ? "Siap Panen" : "Belum Siap"}).`,
-      { confetti: readyForHarvest },
-    )
-  }
-/>
-) : (
-<section className="ps-tile is-priority">
+                <section className="ps-tile is-priority">
                   <FieldArt index={1} />
                   <div className="ps-tile-body">
                     <h2 className="judul-seksi" style={{ margin: 0 }}>
@@ -1065,13 +1011,11 @@ export default function PetaniPortal() {
                     </form>
                   </div>
                 </section>
-)}
 
-                {!mobile && renderDaftarStokCard(false)}
+                {renderDaftarStokCard(false)}
               </div>
 
-              <Lipat judul="Titik jemput kebun" kartu>
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Lokasi titik jemput kebun
@@ -1139,7 +1083,6 @@ export default function PetaniPortal() {
                   </p>
                 </div>
               </aside>
-</Lipat>
             </div>
           </div>
         )}

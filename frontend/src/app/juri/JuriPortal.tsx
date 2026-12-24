@@ -17,8 +17,9 @@ import {
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
 import LokasiPanen from "../LokasiPanen";
-import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
-import { KartuTanam, Kios, RakBersama, RingkasHP, StokPetani } from "../components/PanenHP";
+import { useMobile } from "../components/Panen";
+import { JuriHP } from "../components/hp/Portal";
+import { auditDisplay } from "./audit";
 import {
   Angka,
   BadgeStatus,
@@ -41,32 +42,12 @@ import {
   WeatherGrid,
 } from "../components/PortalShared";
 
-function auditDisplay(log: AgentLog) {
-  const tool = log.tool.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-  if (log.tool !== "jejak_agen") return { ...log, tool };
-  const input = log.input.startsWith("Gemini /") ? "Perencanaan otomatis" : "Perhitungan lokal";
-  const output = log.output
-    .replace(/^cek_stoc?k\b/, "Cek stok kelompok terdekat")
-    .replace(/^cari_cadangan\b/, "Cek stok gabungan")
-    .replace(/^ajukan_draf\b/, "Usulan pembagian")
-    .replace(/, kurang 0 kg\b/g, " (cukup)");
-  return {
-    ...log,
-    tool: "Langkah pengadaan",
-    input,
-    output: COMMODITY_KEYS.reduce(
-      (text, key) => text.replaceAll(key + " tersedia", COMMODITIES[key].label + " tersedia"),
-      output,
-    ),
-  };
-}
-
 type JuriTab = "ringkasan" | "riwayat" | "stok" | "tanam" | "log";
 
 export default function JuriPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = usePortalState("juri");
+  const portal = usePortalState("juri");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
   const mobile = useMobile();
-  const [batasLog, setBatasLog] = useState(20);
   const [tab, setTab] = useState<JuriTab>("ringkasan");
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
@@ -99,6 +80,29 @@ export default function JuriPortal() {
     );
   }
 
+  const konfirmasiReset = (
+    <ConfirmModal
+      open={confirmResetOpen}
+      title="Reset Data Demo ke Kondisi Awal?"
+      message="Seluruh perubahan pesanan, kontrak, stok uji coba, dan log agent akan dikembalikan ke data awal."
+      confirmLabel="Ya, reset sekarang"
+      busy={busy}
+      onCancel={() => setConfirmResetOpen(false)}
+      onConfirm={() => {
+        setConfirmResetOpen(false);
+        void act({ type: "reset" }, "Data demo dikembalikan ke kondisi awal.");
+      }}
+    />
+  );
+  if (mobile) {
+    return (
+      <>
+        <JuriHP portal={portal} state={state} reset={() => setConfirmResetOpen(true)} />
+        {konfirmasiReset}
+      </>
+    );
+  }
+
   const farmerName = (id: string) => state.farmers.find((f) => f.id === id)?.name ?? id;
   const groupName = (id: string) => state.groups.find((g) => g.id === id)?.name ?? id;
 
@@ -116,7 +120,7 @@ export default function JuriPortal() {
     const peta = !isHistoryView && (
       <div className="ps-divider-row blok-lokasi">
         <h3 className="sub-judul">Lokasi catering dan desa pemasok</h3>
-        <LokasiPanen state={state!} order={order} bagian={mobile ? "peta" : "semua"} />
+        <LokasiPanen state={state!} order={order} bagian={"semua"} />
       </div>
     );
     const lencana = (
@@ -136,18 +140,7 @@ export default function JuriPortal() {
 
     return (
       <article key={order.id} className="ps-tile kartu-pesanan">
-        {mobile && (
-          <KepalaPesanan
-            order={order}
-            items={getOrderItems(order)}
-            keterangan={`${orderBuyer.name}, ${formatRupiah(bagi.totalNilai)}. Pengiriman: ${order.deliveryStatus}`}
-            lencana={lencana}
-          />
-        )}
         <div className="ps-tile-body">
-          {mobile && <LokasiPanen state={state!} order={order} bagian="porsi" />}
-          {mobile && peta}
-          {!mobile && (
           <div className="ps-row">
             <div>
               <span className="teks-meta">
@@ -159,7 +152,6 @@ export default function JuriPortal() {
             </div>
             {lencana}
           </div>
-          )}
 
           <div className="ps-chips">
             <span>Total {formatRupiah(bagi.totalNilai)}</span>
@@ -167,9 +159,7 @@ export default function JuriPortal() {
           </div>
 
           {order.aiSummary && (
-            <Lipat judul="Catatan agen">
-              <p className="ps-note">{order.aiSummary}</p>
-            </Lipat>
+            <p className="ps-note">{order.aiSummary}</p>
           )}
 
           {submissions.length > 0 && (
@@ -196,7 +186,6 @@ export default function JuriPortal() {
             </div>
           )}
 
-          <Lipat judul={`Rincian kuota (${order.quotas.length})`}>
           <div className="ps-divider-row">
             <div className="grid grid-2" style={{ gap: "0 2rem" }}>
               {order.quotas.map((q) => {
@@ -222,15 +211,12 @@ export default function JuriPortal() {
               })}
             </div>
           </div>
-          </Lipat>
 
-          <Lipat judul="Ringkasan kontrak">
-            <p className="teks-meta" style={{ margin: 0 }}>
+          <p className="teks-meta" style={{ margin: 0 }}>
               {kontrak.ringkasan}
             </p>
-          </Lipat>
 
-          {!mobile && peta}
+          {peta}
         </div>
       </article>
     );
@@ -252,11 +238,11 @@ export default function JuriPortal() {
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { key: "ringkasan", label: `Proses Berjalan (${activeOrders.length})`, singkat: "Proses", ikon: "pesanan", jumlah: activeOrders.length },
-          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})`, singkat: "Riwayat", ikon: "riwayat" },
-          { key: "stok", label: `Stok Petani (${state.farmers.length})`, singkat: "Stok", ikon: "kelompok" },
-          { key: "tanam", label: "Jadwal Tanam & Cuaca", singkat: "Tanam", ikon: "tanam" },
-          { key: "log", label: `Log Agent (${state.logs.length})`, singkat: "Log", ikon: "log" },
+          { key: "ringkasan", label: `Proses Berjalan (${activeOrders.length})` },
+          { key: "riwayat", label: `Riwayat Pesanan (${historyOrders.length})` },
+          { key: "stok", label: `Stok Petani (${state.farmers.length})` },
+          { key: "tanam", label: "Jadwal Tanam & Cuaca" },
+          { key: "log", label: `Log Agent (${state.logs.length})` },
         ]}
       />
 
@@ -278,7 +264,7 @@ export default function JuriPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                {!mobile && <Impact state={state} />}
+                <Impact state={state} />
                 {activeOrders.length === 0 ? (
                   <EmptyState
                     title="Tidak ada proses pesanan yang sedang berjalan."
@@ -297,23 +283,11 @@ export default function JuriPortal() {
                     }
                   />
                 ) : (
-                  <DaftarPesanan orders={activeOrders} render={(order) => renderOrderCard(order, false)} />
+                  activeOrders.map((order) => renderOrderCard(order, false))
                 )}
-                {mobile && <Impact state={state} />}
               </div>
 
-              {mobile ? (
-<RingkasHP state={state} isi={[
-  { label: "Berjalan", nilai: String(activeOrders.length) },
-  { label: "Kontrak", nilai: String(kontrakTerbit) },
-  { label: "Nilai aktif", nilai: `Rp${totalNilaiAktif.toLocaleString("id-ID")}` },
-]}>
-  <button type="button" className="btn btn-tolak" disabled={busy} onClick={() => setConfirmResetOpen(true)}>
-    Reset data demo
-  </button>
-</RingkasHP>
-) : (
-<aside className="ps-tile ps-summary" aria-label="Ringkasan audit sistem">
+              <aside className="ps-tile ps-summary" aria-label="Ringkasan audit sistem">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan audit
@@ -359,7 +333,6 @@ export default function JuriPortal() {
                   </button>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -386,12 +359,11 @@ export default function JuriPortal() {
                     description="Pesanan yang sudah mencapai status Diterima Catering akan otomatis tercatat di tab Riwayat Pesanan."
                   />
                 ) : (
-                  <DaftarPesanan orders={historyOrders} riwayat render={(order) => renderOrderCard(order, true)} />
+                  historyOrders.map((order) => renderOrderCard(order, true))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Statistik riwayat
@@ -405,7 +377,6 @@ export default function JuriPortal() {
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -423,7 +394,6 @@ export default function JuriPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                {mobile && !groupFilter && <RakBersama judul="Semua kelompok" petani={state.farmers} />}
 <div className="ps-filters-2">
                   <select
                     aria-label="Filter kelompok tani"
@@ -443,13 +413,7 @@ export default function JuriPortal() {
                   .filter((grp) => !groupFilter || grp.id === groupFilter)
                   .map((grp, gIdx) => {
                     const members = state.farmers.filter((f) => f.groupId === grp.id);
-                    if (mobile)
-  return (
-    <Kios key={grp.id} urutan={gIdx} nama={grp.name} keterangan={`Ketua ${grp.leaderName}, ${members.length} petani`}
-      stok={Object.fromEntries(COMMODITY_KEYS.map((c) => [c, members.reduce((s, f) => s + (f.stock[c] ?? 0), 0)]))}>
-      <StokPetani petani={members} />
-    </Kios>
-  );
+                    
 return (
                       <section key={grp.id} className="ps-tile">
                         <FieldArt index={gIdx} />
@@ -495,8 +459,7 @@ return (
                   })}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Stok gabungan
@@ -515,7 +478,6 @@ return (
                   ))}
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -539,10 +501,7 @@ return (
                     description="Jadwal tanam mingguan muncul setelah Pembeli Usaha Catering atau Ketua Kelompok menjalankan penjadwalan."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => mobile ? (
-<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={(i) => farmerName(i.farmerId)} />
-) : (
-<article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -574,13 +533,11 @@ return (
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Status penjadwalan
@@ -598,7 +555,6 @@ return (
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
@@ -640,23 +596,8 @@ return (
                             .toLowerCase()
                             .includes(query.trim().toLowerCase()),
                         )
-                        .slice(0, mobile && !query.trim() ? batasLog : undefined)
-                        .map((log) => mobile ? (
-  <details key={log.id} className="log-hp">
-    <summary>
-      <span>
-        <strong>{log.tool}</strong>
-        <small>
-          {log.reference ? log.reference + ", " : ""}
-          {new Date(log.time).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-        </small>
-      </span>
-    </summary>
-    <p><strong>Masuk</strong> {teksBersih(log.input)}</p>
-    <p><strong>Keluar</strong> {teksBersih(log.output)}</p>
-  </details>
-) : (
-                          <div key={log.id} className="log-item">
+                        .slice(0, undefined)
+                        .map((log) => (<div key={log.id} className="log-item">
                             <div className="baris-atas">
                               <span className="log-tool">
                                 {log.reference ? log.reference + " • " : ""}
@@ -678,20 +619,13 @@ return (
                             <div className="redup" style={{ fontWeight: 500 }}>
                               <strong>Keluar:</strong> {teksBersih(log.output)}
                             </div>
-                          </div>
-                        ))
-                    )}
-                    {mobile && state.logs.length > batasLog && !query.trim() && (
-                      <button type="button" className="btn" onClick={() => setBatasLog((n) => n + 20)}>
-                        Tampilkan 20 catatan lagi
-                      </button>
+                          </div>))
                     )}
                   </div>
                 </section>
               </div>
 
-              {!mobile && (
-<aside className="ps-tile ps-summary">
+              <aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Status mesin AI
@@ -713,25 +647,13 @@ return (
                   </p>
                 </div>
               </aside>
-)}
             </div>
           </div>
         )}
       </main>
 
       <PortalFooter />
-      <ConfirmModal
-        open={confirmResetOpen}
-        title="Reset Data Demo ke Kondisi Awal?"
-        message="Seluruh perubahan pesanan, kontrak, stok uji coba, dan log agent akan dikembalikan ke data awal."
-        confirmLabel="Ya, reset sekarang"
-        busy={busy}
-        onCancel={() => setConfirmResetOpen(false)}
-        onConfirm={() => {
-          setConfirmResetOpen(false);
-          void act({ type: "reset" }, "Data demo dikembalikan ke kondisi awal.");
-        }}
-      />
+      {konfirmasiReset}
       <ToastModal toast={toast} onClose={() => setToast(null)} />
       <Confetti putaran={confetti} />
     </div>

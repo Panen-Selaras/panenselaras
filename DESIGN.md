@@ -23,24 +23,19 @@ Reading this as: Agritech supply-chain operations web application (public overvi
 
 - **Map:** Shows only the catering location and one point per supplying village (`LokasiPanen.tsx`, `PetaLeaflet.tsx`). A village point is the average position of its farmers in the order. There is no truck, route line, or pickup sequence. Each village keeps one colour in the supply bar, its legend, and its pin.
 
-## Phone Layout: "Peti Panen" (up to 680px)
+## Phone Layout: "Kartu" (up to 680px)
 
-Lives in `frontend/src/app/mobile.css` and `components/Panen.tsx`. Desktop keeps the tokens and layout described above.
+Lives in `frontend/src/app/mobile.css` (every class starts with `hp-`) and `components/hp/`. Phones get their own screens; desktop code has no phone branches.
 
-- **Order header:** Dark green (`#17492c`) header with the order weight as the largest text, followed by a wooden crate drawn with the commodities actually in the order. Page titles shrink on these screens so the order leads.
-- **One order at a time:** Active orders are picked from a horizontal row; orders waiting for this role are opened first and marked "Perlu dijawab". History is a list that opens one order.
-- **Decision before map:** When a buyer or group leader must act, the map moves below the decision.
-- **Bottom navigation:** Portal tabs become a fixed bar with at most five targets; the buyer's last two tabs sit under "Lainnya". Guests get the same bar for public pages.
-- **Section colours:** Orders and history use a green header, market, stock, and field screens use lime (`#b7e35a`), planting screens use harvest yellow (`#f7bf45`). Set through `--kepala*` in `mobile.css`.
-- **Order trail:** Five steps under the order title (Ketua, Petani, Harga, Kontrak, Kirim). Lime is done, yellow is waiting now.
-- **Market stall:** Each farmer group is a stall with a striped awning and a crate holding its largest stocks (`Kios` in `components/PanenHP.tsx`).
-- **Stock shelf:** Stock is drawn on wooden shelves with kilograms below; empty commodities are left out (`RakStok`). Farmer rows open their own shelf.
-- **Planting beds:** Each turn is a bed: a seedling waits for an answer, a full plant is approved, bare soil has left (`KartuTanam`). The status is always written below it.
-- **Farm stock:** One list to read and edit, with 5 kg steppers and the reserved amount per commodity (`KebunHP`).
-- **Folded details:** Agent notes, contract summaries, and settled quota lists use native `<details>`. Desktop shows them open.
-- **Type and size:** `Outfit` for all text, inputs at 16px, and touch targets of at least 44px.
-- **Phone tokens:** `--hijau-tua #17492c`, `--lime #b7e35a`, `--tinta #132a1b`, `--abu #50604f`, `--kertas #f4f7f1`.
-- **Village colours:** `#2f8f4e`, `#f4b63a`, `#e8623d`, `#2f7f9e`, `#8b5a9f`, ordered by supply. Names and weights are always written next to the colour.
+- **One question per screen:** "Jawab" shows one full-screen card at a time: a question, the crop drawings, an amount or price, one black main button. Cards are built from portal state in `lib/kartu.ts` and sorted by deadline.
+- **A card never changes under your thumb:** New data from the 5-second refresh does not touch the open card or typed numbers. If the order changed or closed, the card says so.
+- **"Selesai semua":** With nothing left to answer, the screen says so and lists running orders. Postponed cards wait behind "Sisanya nanti".
+- **Slide instead of forms:** Kilograms and prices are a large number that can be typed or moved with a slider. Order review, price review, and cancellation always get a last look before sending.
+- **Crop colours:** Each crop owns one colour (`lib/warna.ts`), used on cards, order rows, stock bars, and planting bars. Contrast of at least 4.5:1 is checked in `test/kartu.test.cjs`. Names are always written next to the colour.
+- **Everything else is plain:** Lists, forms, and details sit on `#f4f4ee` with black text and one large heading.
+- **Planting:** Each turn is a bar from planting to harvest. Striped waits for an answer, solid is approved, dashed was refused; the status is also written.
+- **Navigation:** A black bottom bar with at most four targets; the caterer's schedule and location sit under "Lainnya". Send results replace the header for four seconds, errors stay until closed.
+- **Type and size:** `Barlow Condensed` 700 for questions and numbers, `Barlow` for the rest, body text 17px, smallest text 15px, touch targets at least 44px. The only motion is a short slide of the question, off with reduced motion.
 
 ## Palette & Contrast Verification (WCAG AA)
 

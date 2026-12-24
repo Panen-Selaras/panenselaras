@@ -380,18 +380,6 @@ label {
   border-color: var(--garis-kontrol);
 }
 
-/* Bagian menu bawah HP (lihat mobile.css) tidak tampil di desktop */
-.ikon-nav,
-.tab-singkat,
-.tab-jumlah,
-.tab-lainnya {
-  display: none;
-}
-
-.tabs-lain {
-  display: contents;
-}
-
 /* ---------- strip status gerbang ---------- */
 
 .strip-gerbang {
@@ -1654,12 +1642,6 @@ label {
   color: var(--st-err-fg);
   font-weight: 600;
   font-size: 0.9rem;
-}
-
-@media (min-width: 681px) {
-  .empty-state .peti-panen {
-    display: none;
-  }
 }
 
 .empty-state {
