@@ -1,6 +1,6 @@
 # Rancangan: tampilan HP "Kartu"
 
-Status: menunggu persetujuan pemilik proyek.
+Status: disetujui pemilik proyek pada 24 Desember 2026.
 
 ## Tujuan
 
