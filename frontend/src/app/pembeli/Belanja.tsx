@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { COMMODITIES, COMMODITY_KEYS, formatRupiah, type Commodity, type ScopedAppState } from "@/lib/types";
-import { GambarBahan } from "../components/Panen";
+import { GambarBahan, PetiPanen, useMobile } from "../components/Panen";
+import { Kios } from "../components/PanenHP";
 import css from "./Belanja.module.css";
 
 type Group = ScopedAppState["groupSupplySummary"][number];
@@ -42,6 +43,7 @@ function Field({index}:{index:number}) {
 
 export type ShoppingLine = Line;
 export default function Belanja({guest=false,groups,address,tab,open,lines,change,busy,submit}:Props) {
+  const mobile = useMobile();
   const [query,search] = useState("");
   const [crop,filter] = useState("");
   const [village,area] = useState("");
@@ -72,6 +74,15 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     if(row) {edit(row,Math.min(row.totalKg+1,stock(g,c)));}
     else change([...lines,{commodity:c,groupId:g.groupId,totalKg:1,pricePerKg:lines.find(l=>l.commodity===c)?.pricePerKg??COMMODITIES[c].defaultPrice}]);
     undo(null);setMessage(label(c)+" ditambahkan. Ubah jumlah di Daftar Belanja.");
+  }
+  /** HP: jumlah diatur langsung di rak; 0 berarti bahan keluar dari daftar. */
+  function atur(g:Group,c:Commodity,kg:number) {
+    const jumlah=Math.max(0,Math.min(Math.round(kg)||0,stock(g,c)));
+    const row=lines.find(l=>l.commodity===c&&l.groupId===g.groupId);
+    if(!jumlah) change(lines.filter(l=>l!==row));
+    else if(row) edit(row,jumlah);
+    else change([...lines,{commodity:c,groupId:g.groupId,totalKg:jumlah,pricePerKg:lines.find(l=>l.commodity===c)?.pricePerKg??COMMODITIES[c].defaultPrice}]);
+    undo(null);
   }
   function restore() {
     if (!removed || busy) return;
@@ -118,13 +129,25 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     </div>
     {guest && <p className="teks-meta">Stok dan jarak di sini merupakan contoh. Masuk sebagai pembeli untuk melihat stok terkini dan jarak dari dapur Anda.</p>}
     {tab==="kelompok"&&!current&&<>
+      {mobile?<>
+        <div><input aria-label="Cari kelompok, ketua atau bahan" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Cari kelompok, ketua, atau bahan"/></div>
+        <div className={css.pilihBahan} role="group" aria-label="Pilih bahan">
+          <button type="button" aria-pressed={!crop} onClick={()=>filter("")}><PetiPanen bahan={["tomat","wortel","bayam"]}/>Semua</button>
+          {COMMODITY_KEYS.map(c=><button key={c} type="button" aria-pressed={crop===c} onClick={()=>filter(crop===c?"":c)}><GambarBahan commodity={c}/>{label(c)}</button>)}
+        </div>
+        <div className={css.row}><b aria-live="polite">{filtered.length} kelompok</b>
+          <select className={css.desa} aria-label="Desa" value={village} onChange={e=>area(e.target.value)}><option value="">Semua desa</option>{Array.from(new Set(groups.map(g=>g.village))).map(v=><option key={v}>{v}</option>)}</select></div>
+      </>:<>
       <div className={css.filters}>
         <input aria-label="Cari kelompok, ketua atau bahan" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Cari kelompok, ketua, atau bahan"/>
         <select aria-label="Desa" value={village} onChange={e=>area(e.target.value)}><option value="">Semua desa</option>{Array.from(new Set(groups.map(g=>g.village))).map(v=><option key={v}>{v}</option>)}</select>
         <select aria-label="Komoditas" value={crop} onChange={e=>filter(e.target.value)}><option value="">Semua bahan</option>{COMMODITY_KEYS.map(c=><option key={c} value={c}>{label(c)}</option>)}</select>
       </div>
       <div className={css.row}><b aria-live="polite">{filtered.length} kelompok ditemukan</b><button className="btn btn-kecil" onClick={()=>{search("");filter("");area("");}}>Atur ulang</button></div>
-      <div className={css.tiles}>{filtered.map(g=><section key={g.groupId} className={css.tile}><Field index={groups.indexOf(g)}/>
+      </>}
+      <div className={css.tiles}>{filtered.map(g=>mobile?<Kios key={g.groupId} urutan={groups.indexOf(g)} nama={g.groupName} keterangan={g.jarakKm+" km, "+g.farmerCount+" petani, ketua "+g.leaderName}
+        stok={crop?{[crop]:stock(g,crop as Commodity)}:g.stockByCommodity}>
+        <button className={button} onClick={()=>go("kelompok",g.groupId)}>Lihat stok</button></Kios>:<section key={g.groupId} className={css.tile}><Field index={groups.indexOf(g)}/>
         <div className={css.body}><span className="teks-meta">{g.village} · {g.jarakKm} km</span><h3>{g.groupName}</h3>
         <p>Ketua {g.leaderName} · {g.farmerCount} petani</p><div className={css.chips}>{available(g).slice(0,4).map(c=><span key={c}>{label(c)}</span>)}{available(g).length>4&&<span>+{available(g).length-4}</span>}{!available(g).length&&"Stok kosong"}</div>
         <button className={button} onClick={()=>go("kelompok",g.groupId)}>Lihat profil & stok →</button></div>
@@ -133,7 +156,19 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     </>}
     {tab==="kelompok"&&current&&<>
       <button className="btn" onClick={()=>go("kelompok")}>← Semua kelompok</button>
-      <div className={css.columns}><section className={css.tile}>
+      {mobile&&<Kios urutan={groups.indexOf(current)} nama={current.groupName} keterangan={current.jarakKm+" km, "+current.farmerCount+" petani, ketua "+current.leaderName} stok={current.stockByCommodity}>
+        <ul className={css.rakBelanja}>{COMMODITY_KEYS.map(c=>{
+          const kg=stock(current,c), qty=lines.find(l=>l.groupId===current.groupId&&l.commodity===c)?.totalKg??0;
+          return <li key={c} className={qty?css.terpilih:""}>
+            <GambarBahan commodity={c}/><b>{label(c)}</b>
+            <span>{formatRupiah(COMMODITIES[c].defaultPrice)}/kg</span><small>{kg?"Stok "+kg.toLocaleString("id-ID")+" kg":"Habis"}</small>
+            {!qty?<button type="button" className="btn" aria-label={"Tambah "+label(c)} disabled={busy||!kg} onClick={()=>atur(current,c,5)}>Tambah</button>:
+            <div className="kebun-atur"><button type="button" aria-label={"Kurangi "+label(c)+" 5 kg"} disabled={busy} onClick={()=>atur(current,c,qty-5)}>−</button>
+              <input type="number" inputMode="numeric" min={0} max={kg} aria-label={"Jumlah "+label(c)+" dalam kg"} value={qty} disabled={busy} onFocus={e=>e.target.select()} onChange={e=>e.target.value&&atur(current,c,Number(e.target.value))}/>
+              <button type="button" aria-label={"Tambah "+label(c)+" 5 kg"} disabled={busy||qty>=kg} onClick={()=>atur(current,c,qty+5)}>+</button></div>}
+          </li>;})}</ul>
+      </Kios>}
+      {!mobile&&<div className={css.columns}><section className={css.tile}>
         <Field index={groups.indexOf(current)}/>
         <div className={css.body}>
           <h3>{current.groupName}</h3><p>{current.village} · {current.jarakKm} km {guest ? "dari titik acuan" : "dari dapur"}</p>
@@ -148,7 +183,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
               <button className="btn" disabled={busy||qty>=kg} onClick={()=>add(current,c)}>{kg<=0?"Habis":qty>=kg?"Stok terpenuhi":qty?"+ 1 kg · "+qty+" kg di daftar":"+ Tambah 1 kg"}</button>
             </div>;
           })}
-        </div></section>{summary}</div>
+        </div></section>{summary}</div>}
     </>}
     {tab==="kelompok"&&lines.length>0&&<div className={css.keranjang}>
       <span><b>{lines.length} bahan, {weight(lines)} kg</b>{formatRupiah(sum(lines))}</span>
@@ -157,7 +192,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
     {tab==="belanja"&&<>
       {!review&&removed&&<div className={css.row} role="status">{label(removed.commodity)} dihapus.
         <button className="btn" disabled={busy} onClick={restore}>Kembalikan</button></div>}
-      {!lines.length?<section className="kartu"><h3>Mulai dari kelompok tani</h3><p>Pilih kelompok, lalu tambahkan bahan yang dibutuhkan dapur Anda.</p>
+      {!lines.length?<section className={"kartu "+css.kosong}>{mobile&&<PetiPanen bahan={[]}/>}<h3>Mulai dari kelompok tani</h3><p>Pilih kelompok, lalu tambahkan bahan yang dibutuhkan dapur Anda.</p>
         <button className={button} onClick={()=>go("kelompok")}>Lihat stok kelompok →</button></section>:
         <div className={css.columns}><div className="grid">
           {ids.map(id=>{

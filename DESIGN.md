@@ -31,6 +31,12 @@ Lives in `frontend/src/app/mobile.css` and `components/Panen.tsx`. Desktop keeps
 - **One order at a time:** Active orders are picked from a horizontal row; orders waiting for this role are opened first and marked "Perlu dijawab". History is a list that opens one order.
 - **Decision before map:** When a buyer or group leader must act, the map moves below the decision.
 - **Bottom navigation:** Portal tabs become a fixed bar with at most five targets; the buyer's last two tabs sit under "Lainnya". Guests get the same bar for public pages.
+- **Section colours:** Orders and history use a green header, market, stock, and field screens use lime (`#b7e35a`), planting screens use harvest yellow (`#f7bf45`). Set through `--kepala*` in `mobile.css`.
+- **Order trail:** Five steps under the order title (Ketua, Petani, Harga, Kontrak, Kirim). Lime is done, yellow is waiting now.
+- **Market stall:** Each farmer group is a stall with a striped awning and a crate holding its largest stocks (`Kios` in `components/PanenHP.tsx`).
+- **Stock shelf:** Stock is drawn on wooden shelves with kilograms below; empty commodities are left out (`RakStok`). Farmer rows open their own shelf.
+- **Planting beds:** Each turn is a bed: a seedling waits for an answer, a full plant is approved, bare soil has left (`KartuTanam`). The status is always written below it.
+- **Farm stock:** One list to read and edit, with 5 kg steppers and the reserved amount per commodity (`KebunHP`).
 - **Folded details:** Agent notes, contract summaries, and settled quota lists use native `<details>`. Desktop shows them open.
 - **Type and size:** `Outfit` for all text, inputs at 16px, and touch targets of at least 44px.
 - **Phone tokens:** `--hijau-tua #17492c`, `--lime #b7e35a`, `--tinta #132a1b`, `--abu #50604f`, `--kertas #f4f7f1`.

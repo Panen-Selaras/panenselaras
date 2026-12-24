@@ -133,10 +133,9 @@ const TUMPUKAN: [number, number, number, number][] = [
 
 /** Peti kayu berisi bahan yang benar-benar ada di pesanan. */
 export function PetiPanen({ bahan }: { bahan: Commodity[] }) {
-  if (bahan.length === 0) return null;
   return (
     <svg className="peti-panen" viewBox="0 0 390 206" aria-hidden="true">
-      {TUMPUKAN.map(([x, y, putar, skala], i) => (
+      {(bahan.length ? TUMPUKAN : []).map(([x, y, putar, skala], i) => (
         <g key={i} transform={`translate(${x} ${y}) rotate(${putar}) scale(${skala})`}>
           {BAHAN[bahan[i % bahan.length]]}
         </g>
@@ -148,6 +147,32 @@ export function PetiPanen({ bahan }: { bahan: Commodity[] }) {
       <path d="M62 100H84L94 220H74ZM306 100H328L316 220H296Z" fill="#8a5420" />
       <path d="M75 115h.1M316 115h.1M80 154h.1M311 154h.1" stroke="#5b3510" strokeWidth="6" strokeLinecap="round" />
     </svg>
+  );
+}
+
+const LANGKAH = ["Ketua", "Petani", "Harga", "Kontrak", "Kirim"];
+const LANGKAH_AKTIF: Partial<Record<Order["status"], number>> = {
+  "menunggu-persetujuan-ketua": 0,
+  "menunggu-kuota": 1,
+  "menunggu-konfirmasi-pembeli": 1,
+  "menunggu-ketua": 2,
+  "menunggu-kontrak": 3,
+  "kontrak-terbit": 4,
+};
+
+/** Jejak pesanan: siapa yang sudah menjawab dan giliran siapa sekarang. */
+function JejakPesanan({ order }: { order: Order }) {
+  const kini = order.deliveryStatus === "diterima" ? LANGKAH.length : LANGKAH_AKTIF[order.status];
+  if (kini === undefined) return null;
+  return (
+    <ol className="jejak" aria-label="Jejak pesanan">
+      {LANGKAH.map((nama, i) => (
+        <li key={nama} className={i < kini ? "lewat" : i === kini ? "kini" : ""} aria-current={i === kini ? "step" : undefined}>
+          {nama}
+          {i < kini && <span className="visually-hidden"> selesai</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -184,6 +209,7 @@ export function KepalaPesanan({
         {order.id}, revisi {order.revision}
         {order.contractNo ? `, kontrak ${order.contractNo}` : ""}
       </p>
+      <JejakPesanan order={order} />
       <PetiPanen bahan={items.map((i) => i.commodity)} />
     </header>
   );

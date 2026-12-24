@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { DEMO_ACCOUNT_HINTS, type Role } from "@/lib/types";
+import { Lipat, PetiPanen, useMobile } from "../components/Panen";
 import { FieldArt, GuestHeader, LOCATION_PRESETS } from "../components/PortalShared";
 
 interface GroupOption {
@@ -18,6 +19,7 @@ export default function LoginForm({
   groups: GroupOption[];
   initialMode?: "login" | "register";
 }) {
+  const mobile = useMobile();
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +154,7 @@ export default function LoginForm({
           <Link href="/" className="btn">
             Lihat katalog kelompok
           </Link>
+          {mobile && <PetiPanen bahan={["tomat", "wortel", "bayam", "jagung-manis"]} />}
         </div>
 
         <div className="ps-auth-wrap">
@@ -438,7 +441,8 @@ export default function LoginForm({
                       </>
                     )}
 
-                    <div className="auth-two">
+                    <Lipat judul="Atur titik peta">
+<div className="auth-two">
                       <label>
                         Latitude (peta)
                         <input
@@ -458,6 +462,7 @@ export default function LoginForm({
                         />
                       </label>
                     </div>
+</Lipat>
 
                     <button type="submit" className="btn btn-utama" disabled={busy}>
                       {busy ? "Mendaftarkan akun..." : "Buat akun & masuk"}
@@ -469,7 +474,7 @@ export default function LoginForm({
           </section>
 
           <aside className="ps-tile">
-            <FieldArt index={0} />
+            {!mobile && <FieldArt index={0} />}
             <div className="ps-tile-body">
               <span className="teks-meta">Empat ruang kerja terpisah</span>
               <h2 className="judul-seksi" style={{ margin: 0 }}>

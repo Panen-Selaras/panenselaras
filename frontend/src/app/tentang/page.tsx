@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { fetchAuthSession, roleHomePath } from "@/lib/server-api";
+import AlurHP from "./AlurHP";
+import { Lipat } from "../components/Panen";
 import { FieldArt, GuestHeader } from "../components/PortalShared";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +39,9 @@ export default async function TentangPage() {
 
         <div className="ps-columns">
           <div className="ps-main-col">
-            <section className="ps-tile">
+            <AlurHP />
+            <Lipat judul="Penjelasan lengkap" kartu>
+<section className="ps-tile">
               <FieldArt index={0} />
               <div className="ps-tile-body">
                 <h2 className="judul-seksi" style={{ margin: 0 }}>
@@ -124,9 +128,10 @@ export default async function TentangPage() {
                 </div>
               </div>
             </section>
+</Lipat>
           </div>
 
-          <aside className="ps-tile ps-summary">
+          <aside className="ps-tile ps-summary ps-ajakan">
             <div className="ps-tile-body">
               <h2 className="judul-seksi" style={{ margin: 0 }}>
                 Mulai menggunakan

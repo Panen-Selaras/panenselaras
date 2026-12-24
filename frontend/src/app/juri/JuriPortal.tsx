@@ -18,6 +18,7 @@ import {
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
 import LokasiPanen from "../LokasiPanen";
 import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
+import { KartuTanam, Kios, RakBersama, RingkasHP, StokPetani } from "../components/PanenHP";
 import {
   Angka,
   BadgeStatus,
@@ -301,7 +302,18 @@ export default function JuriPortal() {
                 {mobile && <Impact state={state} />}
               </div>
 
-              <aside className="ps-tile ps-summary" aria-label="Ringkasan audit sistem">
+              {mobile ? (
+<RingkasHP state={state} isi={[
+  { label: "Berjalan", nilai: String(activeOrders.length) },
+  { label: "Kontrak", nilai: String(kontrakTerbit) },
+  { label: "Nilai aktif", nilai: `Rp${totalNilaiAktif.toLocaleString("id-ID")}` },
+]}>
+  <button type="button" className="btn btn-tolak" disabled={busy} onClick={() => setConfirmResetOpen(true)}>
+    Reset data demo
+  </button>
+</RingkasHP>
+) : (
+<aside className="ps-tile ps-summary" aria-label="Ringkasan audit sistem">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan audit
@@ -347,6 +359,7 @@ export default function JuriPortal() {
                   </button>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -377,7 +390,8 @@ export default function JuriPortal() {
                 )}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              {!mobile && (
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Statistik riwayat
@@ -391,6 +405,7 @@ export default function JuriPortal() {
                   </p>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -408,7 +423,8 @@ export default function JuriPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                <div className="ps-filters-2">
+                {mobile && !groupFilter && <RakBersama judul="Semua kelompok" petani={state.farmers} />}
+<div className="ps-filters-2">
                   <select
                     aria-label="Filter kelompok tani"
                     value={groupFilter}
@@ -427,7 +443,14 @@ export default function JuriPortal() {
                   .filter((grp) => !groupFilter || grp.id === groupFilter)
                   .map((grp, gIdx) => {
                     const members = state.farmers.filter((f) => f.groupId === grp.id);
-                    return (
+                    if (mobile)
+  return (
+    <Kios key={grp.id} urutan={gIdx} nama={grp.name} keterangan={`Ketua ${grp.leaderName}, ${members.length} petani`}
+      stok={Object.fromEntries(COMMODITY_KEYS.map((c) => [c, members.reduce((s, f) => s + (f.stock[c] ?? 0), 0)]))}>
+      <StokPetani petani={members} />
+    </Kios>
+  );
+return (
                       <section key={grp.id} className="ps-tile">
                         <FieldArt index={gIdx} />
                         <div className="ps-tile-body">
@@ -472,7 +495,8 @@ export default function JuriPortal() {
                   })}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              {!mobile && (
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Stok gabungan
@@ -491,6 +515,7 @@ export default function JuriPortal() {
                   ))}
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -514,8 +539,10 @@ export default function JuriPortal() {
                     description="Jadwal tanam mingguan muncul setelah Pembeli Usaha Catering atau Ketua Kelompok menjalankan penjadwalan."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => (
-                    <article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => mobile ? (
+<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={(i) => farmerName(i.farmerId)} />
+) : (
+<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -552,7 +579,8 @@ export default function JuriPortal() {
                 )}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              {!mobile && (
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Status penjadwalan
@@ -570,6 +598,7 @@ export default function JuriPortal() {
                   </p>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -612,7 +641,21 @@ export default function JuriPortal() {
                             .includes(query.trim().toLowerCase()),
                         )
                         .slice(0, mobile && !query.trim() ? batasLog : undefined)
-                        .map((log) => (
+                        .map((log) => mobile ? (
+  <details key={log.id} className="log-hp">
+    <summary>
+      <span>
+        <strong>{log.tool}</strong>
+        <small>
+          {log.reference ? log.reference + ", " : ""}
+          {new Date(log.time).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        </small>
+      </span>
+    </summary>
+    <p><strong>Masuk</strong> {teksBersih(log.input)}</p>
+    <p><strong>Keluar</strong> {teksBersih(log.output)}</p>
+  </details>
+) : (
                           <div key={log.id} className="log-item">
                             <div className="baris-atas">
                               <span className="log-tool">
@@ -647,7 +690,8 @@ export default function JuriPortal() {
                 </section>
               </div>
 
-              <aside className="ps-tile ps-summary">
+              {!mobile && (
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Status mesin AI
@@ -669,6 +713,7 @@ export default function JuriPortal() {
                   </p>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}

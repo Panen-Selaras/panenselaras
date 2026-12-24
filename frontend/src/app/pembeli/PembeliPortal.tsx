@@ -19,6 +19,7 @@ import {
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
 import LokasiPanen, { kelompokkanDesa, PetaDesa } from "../LokasiPanen";
 import { DaftarPesanan, KepalaPesanan, Lipat, useMobile } from "../components/Panen";
+import { KartuTanam, Kios, RakStok, RingkasHP } from "../components/PanenHP";
 import {
   Angka,
   BadgeStatus,
@@ -1208,7 +1209,14 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 </Lipat>
               </div>
 
-              <aside className="ps-tile ps-summary" aria-label="Ringkasan pengadaan pembeli">
+              {mobile ? (
+<RingkasHP state={state} isi={[
+  { label: "Berjalan", nilai: String(activeOrders.length) },
+  { label: "Selesai", nilai: String(selesaiDiambilCount) },
+  { label: "Nilai aktif", nilai: `Rp${totalNilaiAktif.toLocaleString("id-ID")}` },
+]} />
+) : (
+<aside className="ps-tile ps-summary" aria-label="Ringkasan pengadaan pembeli">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ringkasan pengadaan
@@ -1244,6 +1252,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -1279,7 +1288,8 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 )}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              {!mobile && (
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Catatan riwayat
@@ -1298,6 +1308,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
+)}
             </div>
           </div>
         )}
@@ -1321,8 +1332,10 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                     description="Isi kebutuhan komoditas mingguan di panel samping untuk membuat rencana tanam berselang."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => (
-                    <article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => mobile ? (
+<KartuTanam key={schedule.id} schedule={schedule} state={state} nama={(i) => farmerName(i.farmerId)} />
+) : (
+<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -1359,7 +1372,8 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 )}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              <Lipat judul="Ajukan kebutuhan tanam" kartu buka={state.schedules.length === 0}>
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Ajukan kebutuhan tanam
@@ -1404,6 +1418,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
+</Lipat>
             </div>
           </div>
         )}
@@ -1445,8 +1460,12 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   />
                 ) : (
                   <div className="grid grid-2">
-                    {state.groupSupplySummary.map((g, idx) => (
-                      <section key={g.groupId} className="ps-tile">
+                    {state.groupSupplySummary.map((g, idx) => mobile ? (
+<Kios key={g.groupId} urutan={idx} nama={g.groupName} keterangan={`${g.jarakKm} km dari dapur, ${g.farmerCount} petani, ketua ${g.leaderName}`} stok={g.stockByCommodity}>
+<RakStok stok={g.stockByCommodity} />
+</Kios>
+) : (
+<section key={g.groupId} className="ps-tile">
                         <FieldArt index={idx} />
                         <div className="ps-tile-body">
                           <span className="teks-meta">
@@ -1471,7 +1490,8 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                 )}
               </div>
 
-              <aside className="ps-tile ps-summary">
+              <Lipat judul="Ubah lokasi catering" kartu>
+<aside className="ps-tile ps-summary">
                 <div className="ps-tile-body">
                   <h2 className="judul-seksi" style={{ margin: 0 }}>
                     Lokasi usaha catering
@@ -1536,6 +1556,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </p>
                 </div>
               </aside>
+</Lipat>
             </div>
           </div>
         )}

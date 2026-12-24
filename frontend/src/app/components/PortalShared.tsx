@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ikon, type NamaIkon } from "./Panen";
+import { Ikon, type NamaIkon, PetiPanen } from "./Panen";
 import { isOrderHistory, type DeliveryStatus, type PublicUser, type Role, type ScopedAppState, type WeatherWeek } from "@/lib/types";
 
 export const LOCATION_PRESETS = [
@@ -809,6 +809,7 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state" role="status">
+      <PetiPanen bahan={[]} />
       <strong>{title}</strong>
       <p className="redup" style={{ margin: 0, maxWidth: "52ch" }}>
         {description}
