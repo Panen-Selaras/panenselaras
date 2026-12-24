@@ -131,7 +131,6 @@ export function PesanHP({
   tujuan,
   kirim,
   masuk,
-  asisten,
 }: {
   kelompok: Kelompok[];
   baris: ShoppingLine[];
@@ -141,7 +140,6 @@ export function PesanHP({
   kirim?: (items: ItemPesanan[], tanggal: string, menit: number) => Promise<boolean>;
   /** Tamu harus masuk dulu sebelum mengirim. */
   masuk?: () => void;
-  asisten?: React.ReactNode;
 }) {
   const [pilih, setPilih] = useState<Commodity | null>(null);
   const [periksa, setPeriksa] = useState(false);
@@ -247,7 +245,6 @@ export function PesanHP({
           );
         })}
       </ul>
-      {asisten}
       <h2>Kelompok tani</h2>
       {kelompok.map((g) => (
         <details key={g.groupId} className="hp-lipat">

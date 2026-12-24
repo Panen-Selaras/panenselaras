@@ -21,12 +21,12 @@
 
 ## Tugas
 
-- [ ] **1. Resep.** `simpanResep`, `hapusResep`, `cariResep`, `hitungBahan`. Tes: 500 porsi sup sayur menjadi 30, 20, 15, 10 kg; pembulatan ke atas; nama dobel; salinan resep bawaan; resep katering lain tidak terlihat; data lama tanpa resep.
-- [ ] **2. Pembaca kalimat.** `baca(teks, hariIni)`. Tes: "Jumat depan", "besok", "1 Januari", "1.000 porsi", "Maksimal 1 juta", "1,5 juta", bahan langsung.
-- [ ] **3. Asisten tanpa AI.** `mulai`, `lihat`, `jawab`, `hentikan`, `kirim`. Tes: stok cukup, stok kurang, biaya lewat, resep belum ada, stok berubah, tombol dua kali, dua katering.
-- [ ] **4. Asisten dengan Gemini.** Tes memakai `fetch` tiruan: urutan berbeda per keadaan; fungsi asing, angka karangan, bahan asing, langsung mengajukan, tidak pernah selesai; layanan gagal pindah ke aturan.
-- [ ] **5. Layar.** Beranda, asisten, resep, profil di HP dan desktop.
-- [ ] **6. Uji browser** 360px, 390px, 1280px dari tulisan sampai pesanan terkirim, lalu `npm test` dan push.
+- [x] **1. Resep.** `simpanResep`, `hapusResep`, `cariResep`, `hitungBahan`. Tes: 500 porsi sup sayur menjadi 30, 20, 15, 10 kg; pembulatan ke atas; nama dobel; salinan resep bawaan; resep katering lain tidak terlihat; data lama tanpa resep.
+- [x] **2. Pembaca kalimat.** `baca(teks, hariIni)`. Tes: "Jumat depan", "besok", "1 Januari", "1.000 porsi", "Maksimal 1 juta", "1,5 juta", bahan langsung.
+- [x] **3. Asisten tanpa AI.** `mulai`, `lihat`, `jawab`, `hentikan`, `kirim`. Tes: stok cukup, stok kurang, biaya lewat, resep belum ada, stok berubah, tombol dua kali, dua katering.
+- [x] **4. Asisten dengan Gemini.** Tes memakai `fetch` tiruan: urutan berbeda per keadaan; fungsi asing, angka karangan, bahan asing, langsung mengajukan, tidak pernah selesai; layanan gagal pindah ke aturan.
+- [x] **5. Layar.** Beranda, asisten, resep, profil di HP dan desktop.
+- [x] **6. Uji browser** 360px, 390px, 1280px dari tulisan sampai pesanan terkirim, lalu `npm test` dan push.
 
 ## Yang perlu diperiksa ulang
 

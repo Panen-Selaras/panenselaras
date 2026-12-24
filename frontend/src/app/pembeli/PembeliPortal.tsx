@@ -1,5 +1,5 @@
 "use client";
-import { ScheduleSummary, Procurement } from "../components/Review";
+import { ScheduleSummary } from "../components/Review";
 import { readGuestCart, saveGuestCart } from "./guestCart";
 import Belanja, { type ShoppingLine } from "./Belanja";
 
@@ -19,7 +19,8 @@ import {
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
 import LokasiPanen, { kelompokkanDesa, PetaDesa } from "../LokasiPanen";
 import { useMobile } from "../components/Panen";
-import { PembeliHP } from "../components/hp/Portal";
+import { PembeliHP, type LayarPembeli } from "../components/hp/Portal";
+import { PembeliMudah, KembaliBeranda } from "../components/mudah/Pembeli";
 import {
   Angka,
   BadgeStatus,
@@ -58,6 +59,8 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
   const [shopping, setShopping] = useState<ShoppingLine[]>([]);
   /** Daftar yang disusun sebelum masuk ikut terbawa. */
   const [bawaan, setBawaan] = useState(false);
+  /** Layar yang belum pindah ke tampilan baru. Kosong berarti beranda baru. */
+  const [lama, setLama] = useState<LayarPembeli | "">("");
 
   useEffect(() => {
     if (!state) return;
@@ -66,6 +69,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
       setShopping(draft);
       setTab("belanja");
       setBawaan(true);
+      setLama("pesan");
       saveGuestCart([]);
     }
   }, [state?.user.id]);
@@ -125,16 +129,32 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
     );
   }
 
-  if (mobile) {
+  if (!lama) {
     return (
-      <PembeliHP
-        key={bawaan ? "bawaan" : "awal"}
+      <PembeliMudah
         portal={portal}
         state={state}
-        awal={bawaan || initialTab !== "pesanan" ? "pesan" : "jawab"}
-        baris={shopping}
-        ubahBaris={setShopping}
+        buka={(layar) => {
+          setTab(layar === "pesan" ? "kelompok" : layar === "lokasi" ? "lokasi" : "pesanan");
+          setLama(layar);
+        }}
       />
+    );
+  }
+
+  if (mobile) {
+    return (
+      <>
+        <KembaliBeranda onClick={() => setLama("")} />
+        <PembeliHP
+          key={bawaan ? "bawaan" : lama}
+          portal={portal}
+          state={state}
+          awal={lama}
+          baris={shopping}
+          ubahBaris={setShopping}
+        />
+      </>
     );
   }
 
@@ -970,6 +990,7 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
 
   return (
     <div className="shell">
+      <KembaliBeranda onClick={() => setLama("")} />
       <PortalHeader
         state={state}
         subtitle={`Ruang kerja ${state.buyer.name} · ${state.buyer.address}`}
@@ -1184,7 +1205,6 @@ export default function PembeliPortal({ initialTab = "pesanan" }: { initialTab?:
                   </div>
                 </section>
 
-                <Procurement busy={busy} act={act} />
               </div>
 
               <aside className="ps-tile ps-summary" aria-label="Ringkasan pengadaan pembeli">

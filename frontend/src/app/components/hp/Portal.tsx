@@ -9,7 +9,7 @@ import { kelompokkanDesa, PetaDesa } from "../../LokasiPanen";
 import { auditDisplay } from "../../juri/audit";
 import type { ShoppingLine } from "../../pembeli/Belanja";
 import { LOCATION_PRESETS, teksBersih } from "../PortalShared";
-import { Impact, Procurement } from "../Review";
+import { Impact } from "../Review";
 import { Bingkai } from "./Bingkai";
 import { Tombol, type Portal } from "./Dasar";
 import { KebunSaya, LokasiHP, StokAnggota } from "./Kebun";
@@ -237,15 +237,6 @@ export function PembeliHP({
             if (ok) l.pindah("pesanan");
             return !!ok;
           }}
-          asisten={
-            <details className="hp-lipat">
-              <summary>
-                Tulis ke asisten
-                <small>Cek stok atau pesan dengan kalimat biasa</small>
-              </summary>
-              <Procurement busy={portal.busy} act={portal.act} />
-            </details>
-          }
         />
       )}
       {l.aktif === "pesanan" && (

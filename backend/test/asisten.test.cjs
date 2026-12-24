@@ -253,6 +253,11 @@ test("AI: menu baru dicek katering lalu tersimpan", async () => {
   assert.deepEqual(s.rencana.catatan, ["Ayam tidak tersedia di sini."]);
   assert.ok(store.getState().recipes.some((r) => r.name === "Capcay" && r.buyerId));
   assert.equal(t.urutan.filter((x) => x === "usulkan_takaran").length, 1);
+
+  tiruan(wajar("Lodeh", { nama: "Lodeh", bahan: [{ bahan: "wortel", gram_per_porsi: 1 }] }));
+  s = await mulai("Lodeh untuk 20.000 porsi besok");
+  assert.equal(s.takaran.porsi, 10000);
+  assert.deepEqual(jumlah(await jawab(s, { items: s.takaran.items })), [["wortel", 20]]);
 });
 
 test("AI nakal: angka karangan, bahan asing, dan jalan pintas ditolak", async () => {

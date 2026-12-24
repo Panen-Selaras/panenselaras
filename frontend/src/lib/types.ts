@@ -354,7 +354,20 @@ export interface AgentLog {
   output: string;
 }
 
+/** Takaran satu masakan. Tanpa buyerId berarti resep bawaan. */
+export interface Recipe {
+  id: string;
+  buyerId?: string;
+  name: string;
+  /** Jumlah porsi untuk berat di `items`. */
+  portions: number;
+  items: { commodity: Commodity; kg: number }[];
+  /** Asal takaran bawaan. Kosong berarti masih contoh. */
+  source?: string;
+}
+
 export interface AppState {
+  recipes: Recipe[];
   buyer: BuyerLocation;
   buyers: BuyerLocation[];
   users: UserAccount[];
@@ -391,6 +404,8 @@ export interface ScopedAppState {
   logs: AgentLog[];
   weatherSource: "open-meteo" | "estimasi";
   geminiActive: boolean;
+  /** Resep milik katering ini dan resep bawaan. */
+  recipes?: Recipe[];
   groupSupplySummary: {
     groupId: string;
     groupName: string;

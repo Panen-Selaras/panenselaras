@@ -121,7 +121,8 @@ const FUNGSI: Record<string, (s: Sesi, a: Record<string, unknown>, state: AppSta
     const usul = typeof a.nama === "string" && a.nama.trim() ? a.nama.trim().slice(0, 60) : s.menu;
     if (cariResep(state, s.buyerId, usul).resep) throw new Error("Resep ini sudah ada. Pakai cari_resep dengan nama itu.");
     if (!Array.isArray(a.bahan) || !a.bahan.length || a.bahan.length > COMMODITY_KEYS.length) throw new Error("Isi daftar bahan.");
-    const porsi = s.porsi ?? 100;
+    // Resep tersimpan paling banyak untuk 10.000 porsi. Pesanannya tetap memakai porsi yang diminta.
+    const porsi = Math.min(s.porsi ?? 100, 10000);
     const items = (a.bahan as Record<string, unknown>[]).map((b) => {
       const commodity = bahanDari(b?.bahan);
       const gram = Number(b.gram_per_porsi);
@@ -472,7 +473,7 @@ function pakaiKuota(buyerId: string) {
 export function lihatSesi(id: unknown, buyerId: string) {
   const s = ambil(id, buyerId);
   return {
-    id: s.id, versi: s.versi, status: s.status, teks: s.teks, ai: s.ai, langkah: s.langkah, porsi: s.porsi,
+    id: s.id, versi: s.versi, status: s.status, teks: s.teks, ai: s.ai, langkah: s.langkah, porsi: s.porsi, batas: s.batas,
     takaran: s.takaran, perlu: s.perlu, rencana: s.rencana, gagal: s.gagal, orderId: s.orderId, menu: s.menu,
     pilihan: s.pilihan && { alasan: s.pilihan.alasan, isi: s.pilihan.isi.map(({ bahan: _b, ...p }) => p) },
     resep: s.resep && { nama: s.resep.name, bahan: s.resep.items.map((i) => ({ commodity: i.commodity, gram: satuDesimal((i.kg * 1000) / s.resep!.portions) })) },
