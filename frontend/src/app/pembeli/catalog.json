@@ -1,0 +1,42 @@
+[
+  {
+    "groupId": "harapan-makmur",
+    "groupName": "Kelompok Tani Desa Sukamaju",
+    "leaderName": "Pak Hendra",
+    "village": "Desa Sukamaju & Karangrejo",
+    "jarakKm": 1.7,
+    "farmerCount": 4,
+    "stockByCommodity": {
+      "cabai-rawit": 150,
+      "bawang-merah": 310,
+      "tomat": 390,
+      "wortel": 390,
+      "kentang": 470,
+      "kangkung": 680,
+      "bayam": 520,
+      "sawi-hijau": 465,
+      "buncis": 295,
+      "jagung-manis": 540
+    }
+  },
+  {
+    "groupId": "subur-lestari",
+    "groupName": "Kelompok Tani Desa Tamanagung",
+    "leaderName": "Bu Yuni",
+    "village": "Desa Tamanagung, Muntilan",
+    "jarakKm": 3.9,
+    "farmerCount": 2,
+    "stockByCommodity": {
+      "cabai-rawit": 215,
+      "bawang-merah": 195,
+      "tomat": 250,
+      "wortel": 235,
+      "kentang": 270,
+      "kangkung": 340,
+      "bayam": 280,
+      "sawi-hijau": 265,
+      "buncis": 175,
+      "jagung-manis": 315
+    }
+  }
+]
