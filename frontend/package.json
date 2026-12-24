@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit --incremental false"
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "tsc -p tsconfig.uji.json && node --test test/*.cjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.23",

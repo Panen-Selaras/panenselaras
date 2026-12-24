@@ -10,3 +10,4 @@ backend/data/
 *.tsbuildinfo
 *.log
 .DS_Store
+frontend/.uji/
