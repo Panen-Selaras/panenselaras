@@ -2086,6 +2086,41 @@ export function updateFarmerStock(
   return state;
 }
 
+/** Menambah atau mengurangi satu sayur dari stok terbaru, supaya dua perangkat tidak saling menimpa. */
+export function ubahStok(state: AppState, farmerId: string, commodity: Commodity, selisih: number) {
+  const farmer = state.farmers.find((f) => f.id === farmerId);
+  if (!farmer) throw new Error("Profil petani tidak ditemukan.");
+  if (!COMMODITY_KEYS.includes(commodity)) throw new Error("Sayur ini belum tersedia di PanenSelaras.");
+  if (!Number.isSafeInteger(selisih) || selisih === 0 || Math.abs(selisih) > 1_000_000) {
+    throw new Error("Isi berat dalam kg bulat, minimal 1 kg.");
+  }
+  const kini = farmer.stock[commodity] ?? 0;
+  const bisa = Math.max(0, kini - reservedFarmerStock(farmerId, commodity, state.orders));
+  if (kini + selisih < kini - bisa) {
+    throw new Error(`Stok ${COMMODITIES[commodity].label} paling banyak dikurangi ${bisa} kg. Sisanya sudah dipesan.`);
+  }
+  farmer.stock[commodity] = kini + selisih;
+  farmer.stockUpdatedAt = now();
+  if (farmer.tanaman && !farmer.tanaman.includes(commodity)) {
+    farmer.tanaman = COMMODITY_KEYS.filter((c) => c === commodity || farmer.tanaman!.includes(c));
+  }
+  logTool(state, "ubah_stok", `${farmer.name}, ${COMMODITIES[commodity].label}`, `${kini} kg menjadi ${kini + selisih} kg`);
+}
+
+/** Tanaman yang tampil di layar stok petani. Yang masih berstok atau dipesan tidak bisa disembunyikan. */
+export function pilihTanaman(state: AppState, farmerId: string, tanaman: Commodity[]) {
+  const farmer = state.farmers.find((f) => f.id === farmerId);
+  if (!farmer) throw new Error("Profil petani tidak ditemukan.");
+  if (!Array.isArray(tanaman) || !tanaman.length || tanaman.some((c) => !COMMODITY_KEYS.includes(c))) {
+    throw new Error("Pilih minimal satu tanaman dari daftar.");
+  }
+  const tertinggal = COMMODITY_KEYS.find(
+    (c) => !tanaman.includes(c) && ((farmer.stock[c] ?? 0) > 0 || reservedFarmerStock(farmerId, c, state.orders) > 0),
+  );
+  if (tertinggal) throw new Error(`${COMMODITIES[tertinggal].label} masih punya stok atau sedang dipesan, jadi belum bisa disembunyikan.`);
+  farmer.tanaman = COMMODITY_KEYS.filter((c) => tanaman.includes(c));
+}
+
 // ---------------------------------------------------------------------------
 // Fase 1 — susun jadwal tanam berselang (dengan Open-Meteo real-time)
 // ---------------------------------------------------------------------------

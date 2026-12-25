@@ -134,6 +134,7 @@ export function scopeStateForUser(state: AppState, rawUser: PublicUser): ScopedA
       .filter((f) => activeFarmerIds.has(f.id))
       .map((f) => ({
         ...f,
+        tanaman: undefined,
         stock: createEmptyStock(),
       }));
 

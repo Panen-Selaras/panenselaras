@@ -28,6 +28,10 @@ import {
   scheduleDecision,
 
   updateFarmerStock,
+
+  ubahStok,
+
+  pilihTanaman,
 } from "./agent";
 import { allocation, clearDrafts, preview, takeDraft } from "./preview";
 import { bersihkanAsisten, hentikanSesi, jawabSesi, kirimSesi, lihatSesi, mulaiSesi, SesiHilang } from "./asisten";
@@ -103,6 +107,8 @@ type ActionBody =
   | { type: "advanceDelivery"; orderId: string; nextStatus?: DeliveryStatus }
   | { type: "registerLocation"; lat: number; lng: number; label?: string }
   | { type: "updateStock"; stock: Partial<Record<Commodity, number>>; landHa?: number; readyForHarvest?: boolean }
+  | { type: "ubahStok"; commodity: Commodity; selisih: number }
+  | { type: "pilihTanaman"; tanaman: Commodity[] }
   | { type: "createSchedule"; commodity: Commodity; weeklyKg: number; yieldKgHa?: number }
   | { type: "scheduleDecision"; scheduleId: string; approve: boolean; slotId: string; revision: number }
   | { type: "approveSchedule"; scheduleId: string; revision: number }
@@ -549,6 +555,15 @@ export async function handleApiRequest(
             return { status: 403, body: { error: "Hanya Petani yang dapat memperbarui stok lahannya." } };
           }
           updateFarmerStock(state, user.farmerId, body.stock ?? {}, body.landHa, body.readyForHarvest);
+          break;
+        }
+        case "ubahStok":
+        case "pilihTanaman": {
+          if (user.role !== "petani" || !user.farmerId) {
+            return { status: 403, body: { error: "Hanya Petani yang dapat mengubah stoknya." } };
+          }
+          if (body.type === "ubahStok") ubahStok(state, user.farmerId, body.commodity, body.selisih);
+          else pilihTanaman(state, user.farmerId, body.tanaman);
           break;
         }
         case "createSchedule": {
