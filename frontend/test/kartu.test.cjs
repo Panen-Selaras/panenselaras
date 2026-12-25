@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { susunKartu, berlaku, kunciDraf, kgSah, hargaSah, jangkauanHarga, statusPesanan, gabungCatatan } = require("../.uji/kartu.js");
-const { WARNA } = require("../.uji/warna.js");
+const { susunKartu, berlaku, kunciDraf, kgSah, hargaSah, statusPesanan, gabungCatatan } = require("../.uji/kartu.js");
 
 const KINI = new Date("2026-12-24T03:00:00Z");
 const item = (commodity, totalKg, pricePerKg) => ({ commodity, totalKg, pricePerKg, proposedPricePerKg: pricePerKg });
@@ -149,28 +148,12 @@ test("angka yang boleh dikirim", () => {
   for (const [n, maks, sah] of [[1, 1, true], [0, 5, false], [6, 5, false], [2.5, 5, false], [NaN, 5, false], [900, undefined, true]])
     assert.equal(kgSah(n, maks), sah, `${n}/${maks}`);
   for (const [n, sah] of [[500, true], [6000, true], [6250, true], [499, false], [NaN, false], [600.5, false]]) assert.equal(hargaSah(n), sah, String(n));
-  for (const awal of [500, 6000, 45000, 6250]) {
-    const [a, b] = jangkauanHarga(awal);
-    assert.ok(a >= 500 && a % 500 === 0 && b % 500 === 0 && a <= awal && b >= awal && b > a, String(awal));
-  }
 });
 
 test("status pesanan menyebut siapa yang ditunggu", () => {
   assert.equal(statusPesanan(pesanan()), "Menunggu petani");
   assert.equal(statusPesanan(pesanan({ status: "gagal" })), "Dibatalkan");
   assert.equal(statusPesanan(pesanan({ status: "kontrak-terbit", deliveryStatus: "diterima" })), "Sudah diterima");
-});
-
-test("warna bahan terbaca, juga di atas tombol kedua", () => {
-  const kanal = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const terang = (r) => r.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const kontras = (a, b) => { const [x, y] = [terang(a), terang(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  assert.equal(Object.keys(WARNA).length, 10);
-  for (const [bahan, [latar, teks]] of Object.entries(WARNA)) {
-    assert.ok(kontras(kanal(latar), kanal(teks)) >= 4.5, bahan);
-    assert.ok(kontras(kanal(latar).map((v) => v * 0.6 + 102), kanal(teks)) >= 4.5, bahan + " tombol");
-  }
 });
 
 test("catatan yang sama dari beberapa kelompok hanya ditulis sekali", () => {

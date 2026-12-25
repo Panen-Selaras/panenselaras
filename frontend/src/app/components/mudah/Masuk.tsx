@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { COMMODITY_KEYS, DEMO_ACCOUNT_HINTS, type Commodity, type Role } from "@/lib/types";
-import { LOCATION_PRESETS } from "../PortalShared";
+import { LOCATION_PRESETS } from "../portal";
 import { AturBerat, bacaKg, Baris, Dapur, Galat, Ikon, Kepala, KotakIkon, PilihSayur, Sayur, Tombol, type IsiBerat } from "./Dasar";
 import type { NamaIkon } from "./gambar";
 

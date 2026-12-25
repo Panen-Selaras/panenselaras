@@ -40,7 +40,7 @@ const namaPendek = (nama: string) => nama.split(",")[0].trim().replace(/^desa\s+
 const kunciDesa = (nama: string) => namaPendek(nama).toLowerCase();
 
 /** Kelompokkan petani per desa (kg 0 = tanpa angka pasokan); titik desa adalah titik tengah kebun petaninya. */
-export function kelompokkanDesa(buyer: BuyerLocation, isi: { farmer: Farmer; kg: number }[]): DesaPemasok[] {
+function kelompokkanDesa(buyer: BuyerLocation, isi: { farmer: Farmer; kg: number }[]): DesaPemasok[] {
   const perDesa = new Map<string, { farmer: Farmer; kg: number }[]>();
   for (const baris of isi) {
     const kunci = kunciDesa(baris.farmer.village);
@@ -71,65 +71,22 @@ export function kelompokkanDesa(buyer: BuyerLocation, isi: { farmer: Farmer; kg:
     });
 }
 
-export function PorsiDesa({ desa, judul }: { desa: DesaPemasok[]; judul: string }) {
-  return (
-    <div className="porsi-desa">
-      <h3 className="sub-judul">{judul}</h3>
-      <div className="porsi-bar" aria-hidden="true">
-        {desa.map((d) => (
-          <span key={d.nama} style={{ flexGrow: Math.max(d.kg, 1), background: d.warna }} />
-        ))}
-      </div>
-      <ul className="porsi-legenda">
-        {desa.map((d) => (
-          <li key={d.nama}>
-            <span className="porsi-warna" style={{ background: d.warna }} aria-hidden="true" />
-            <span>{d.nama}</span>
-            <strong>{angka(d.kg)} kg</strong>
-            <span className="porsi-jarak">
-              {d.petani} petani, {angka(d.jarakKm, 1)} km
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export function PetaDesa({ buyer, desa }: { buyer: BuyerLocation; desa: DesaPemasok[] }) {
-  return <PetaLeaflet buyer={buyer} desa={desa} />;
-}
-
-export default function LokasiPanen({
-  state,
-  order,
-  bagian = "semua",
-}: {
-  state: LokasiState;
-  order: Order;
-  bagian?: "semua" | "porsi" | "peta";
-}) {
-  const buyer = state.buyers?.find((b) => b.id === order.buyerId) ?? state.buyer;
+/** Desa yang memasok satu pesanan, dari yang terbanyak. */
+export function desaPesanan(state: LokasiState, order: Order): DesaPemasok[] {
   const perPetani = new Map<string, number>();
   for (const q of order.quotas) {
     if (q.status !== "keluar" && q.kg > 0) perPetani.set(q.farmerId, (perPetani.get(q.farmerId) ?? 0) + q.kg);
   }
-  const desa = kelompokkanDesa(
-    buyer,
+  return kelompokkanDesa(
+    pembeli(state, order),
     state.farmers.flatMap((farmer) => {
       const kg = perPetani.get(farmer.id);
       return kg ? [{ farmer, kg }] : [];
     }),
   );
-  if (desa.length === 0) {
-    return bagian === "peta" ? null : <p className="teks-meta">Belum ada desa pemasok untuk pesanan ini.</p>;
-  }
-  return (
-    <>
-      {bagian !== "peta" && (
-        <PorsiDesa desa={desa} judul={desa.length > 1 ? `Dipanen dari ${desa.length} desa` : `Dipanen dari ${desa[0].nama}`} />
-      )}
-      {bagian !== "porsi" && <PetaDesa buyer={buyer} desa={desa} />}
-    </>
-  );
+}
+const pembeli = (state: LokasiState, order: Order) => state.buyers?.find((b) => b.id === order.buyerId) ?? state.buyer;
+
+export function PetaPesanan({ state, order }: { state: LokasiState; order: Order }) {
+  return <PetaLeaflet buyer={pembeli(state, order)} desa={desaPesanan(state, order)} />;
 }

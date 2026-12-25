@@ -101,11 +101,11 @@ const hariIniWib = (kini: Date) => new Date(kini.getTime() + 7 * 3600000).toISOS
 const aktif = (q: Quota) => q.status !== "keluar" && q.kg > 0;
 const unik = <T>(isi: T[]) => [...new Set(isi)];
 
-/** "60 kg bayam" atau "180 kg, 2 bahan". */
+/** "60 kg bayam" atau "180 kg, 2 sayur". */
 export function namaPesanan(order: Order): string {
   const items = getOrderItems(order);
   const total = kgTeks(items.reduce((s, i) => s + i.totalKg, 0));
-  return items.length === 1 ? `${total} ${PENDEK[items[0].commodity]}` : `${total}, ${items.length} bahan`;
+  return items.length === 1 ? `${total} ${PENDEK[items[0].commodity]}` : `${total}, ${items.length} sayur`;
 }
 
 /** Jumlah dan harga rata-rata tiap bahan menurut kuota yang masih berlaku. */
@@ -381,10 +381,6 @@ export const berlaku = (buka: Kartu, kartu: Kartu[]) => kartu.some((k) => kunciD
 
 export const kgSah = (n: number, maks = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 1 && n <= maks;
 export const hargaSah = (n: number) => Number.isSafeInteger(n) && n >= 500;
-/** Ujung geseran harga; angka di luar ini tetap bisa diketik. */
-export function jangkauanHarga(awal: number): [number, number] {
-  return [Math.max(500, Math.floor((awal * 0.5) / 500) * 500), Math.max(1000, Math.ceil((awal * 1.5) / 500) * 500)];
-}
 
 const STATUS: Record<Order["status"], string> = {
   "menunggu-persetujuan-ketua": "Menunggu ketua",

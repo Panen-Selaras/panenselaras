@@ -4,7 +4,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { COMMODITIES, formatRupiah, type Commodity } from "@/lib/types";
-import type { usePortalState } from "../PortalShared";
+import type { usePortalState } from "../portal";
 import { DAPUR, IKON, SAYUR, type NamaIkon } from "./gambar";
 
 export type Portal = ReturnType<typeof usePortalState>;
@@ -167,6 +167,66 @@ export const keBerat = (isi: IsiBerat[]) => isi.map((x) => ({ commodity: x.commo
 export const dariBerat = (isi: { commodity: Commodity; kg: number }[]): IsiBerat[] => isi.map((x) => ({ commodity: x.commodity, teks: String(x.kg).replace(".", ",") }));
 export const beratSah = (isi: IsiBerat[]) => isi.length > 0 && isi.every((x) => bacaKg(x.teks) > 0);
 
+/** Satu angka besar dengan tombol kurang dan tambah. Angkanya juga bisa diketik. */
+export function AturAngka({ label, nilai, ubah, langkah = 1, min = 1, maks = 9_999_999, satuan, rp }: {
+  label: string; nilai: number; ubah: (n: number) => void; langkah?: number; min?: number; maks?: number; satuan?: string; rp?: boolean;
+}) {
+  const geser = (n: number) => ubah(Math.min(maks, Math.max(min, (Number.isFinite(nilai) ? nilai : 0) + n)));
+  return (
+    <div className="md-angka">
+      <button type="button" aria-label={`Kurangi ${label}`} onClick={() => geser(-langkah)}>
+        <Ikon nama="kurang" s={28} tebal={2.6} />
+      </button>
+      <label>
+        {rp && "Rp"}
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={label}
+          value={Number.isFinite(nilai) ? angkaTeks(nilai) : ""}
+          style={{ width: `${Math.max(1, Number.isFinite(nilai) ? angkaTeks(nilai).length : 1) + 0.6}ch` }}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const teks = e.target.value.replace(/\D/g, "").slice(0, 7);
+            ubah(teks ? Number(teks) : NaN);
+          }}
+        />
+        {satuan}
+      </label>
+      <button type="button" className="tambah" aria-label={`Tambah ${label}`} onClick={() => geser(langkah)}>
+        <Ikon nama="tambah" s={28} tebal={2.6} />
+      </button>
+    </div>
+  );
+}
+
+/** Dua pilihan tampilan bersebelahan. */
+export function Saklar<T extends string>({ label, pilihan, nilai, ubah }: { label: string; pilihan: [T, string][]; nilai: T; ubah: (v: T) => void }) {
+  return (
+    <div className="md-saklar" role="group" aria-label={label}>
+      {pilihan.map(([v, nama]) => (
+        <button key={v} type="button" aria-pressed={nilai === v} onClick={() => ubah(v)}>
+          {nama}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pasangan nama dan nilai, satu per baris. */
+export function Fakta({ isi }: { isi: [ReactNode, ReactNode][] }) {
+  return (
+    <dl className="md-fakta">
+      {isi.map(([a, b], i) => (
+        <div key={i}>
+          <dt>{a}</dt>
+          <dd>{b}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function PilihSayur({ dipilih, ubah }: { dipilih: Commodity[]; ubah: (c: Commodity) => void }) {
   return (
     <div className="md-dua">
@@ -201,11 +261,11 @@ export function SetelahIni({ isi }: { isi: string[] }) {
   );
 }
 
-export function Selesai({ judul, ket, lanjut, children }: { judul: string; ket: string; lanjut: string[]; children: ReactNode }) {
+export function Selesai({ judul, ket, lanjut, gambar, children }: { judul: string; ket: string; lanjut: string[]; gambar?: ReactNode; children: ReactNode }) {
   return (
     <div className="md-selesai">
       <div className="md-selesai-gambar">
-        <Dapur s={112} />
+        {gambar ?? <Dapur s={112} />}
         <span>
           <Ikon nama="cek" s={28} tebal={3} />
         </span>
