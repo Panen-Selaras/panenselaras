@@ -7,7 +7,7 @@ Reading this as: Agritech supply-chain operations web application (public overvi
 - **Dial:** `ENERGY 2 / RHYTHM 2 / MOTION 1`
   - **ENERGY 2 (Balanced):** Credible, grounded agricultural operations interface with high-contrast forest ink and warm field neutrals instead of loud neon-brutalist outlines.
   - **RHYTHM 2 (Consistent with purposeful breaks):** Shared navigation and card tokens across the app, while each screen's layout follows its primary user decision (farmers open directly on the quota decision card; buyers open on procurement dispatch; leaders open on pending validations; auditors open on system trace).
-  - **MOTION 1 (Calm):** Subtle hover/focus transitions and `prefers-reduced-motion` compliance; no staggered tab-switch entrance animations, and the >5s route simulation includes an explicit pause/resume control.
+  - **MOTION 1 (Calm):** Subtle hover/focus transitions and `prefers-reduced-motion` compliance; no staggered tab-switch entrance animations and no moving elements on the map.
 
 ## One-Line Rationale for Every Major Decision (R-31)
 
@@ -20,6 +20,22 @@ Reading this as: Agritech supply-chain operations web application (public overvi
 - **Modal Blur (R-10):** Applied `backdrop-filter: blur(4px)` solely on `.konfirmasi-lapisan` (1 element total) to separate confirmation/error dialogs from the underlying operational workspace.
 - **Button Arrows & Badges (R-08, R-09):** Removed decorative `→` arrows from standard form and action buttons so labels state the exact action directly, and kept badges strictly for operational states (gate status, pickup status, role label) with text + icon pairs.
 - **LogoMark SVG (R-23):** Custom two-leaf geometric sprout emblem (`#152818` stem/primary leaf + `#a3e635` secondary leaf inside a framed `#152818` badge) representing coordinated smallholder harvests without generic AI sparkles or rotated stickers.
+
+- **Map:** Shows only the catering location and one point per supplying village (`LokasiPanen.tsx`, `PetaLeaflet.tsx`). A village point is the average position of its farmers in the order. There is no truck, route line, or pickup sequence. Each village keeps one colour in the supply bar, its legend, and its pin.
+
+## Phone Layout: "Kartu" (up to 680px)
+
+Lives in `frontend/src/app/mobile.css` (every class starts with `hp-`) and `components/hp/`. Phones get their own screens; desktop code has no phone branches.
+
+- **One question per screen:** "Jawab" shows one full-screen card at a time: a question, the crop drawings, an amount or price, one black main button. Cards are built from portal state in `lib/kartu.ts` and sorted by deadline.
+- **A card never changes under your thumb:** New data from the 5-second refresh does not touch the open card or typed numbers. If the order changed or closed, the card says so.
+- **"Selesai semua":** With nothing left to answer, the screen says so and lists running orders. Postponed cards wait behind "Sisanya nanti".
+- **Slide instead of forms:** Kilograms and prices are a large number that can be typed or moved with a slider. Order review, price review, and cancellation always get a last look before sending.
+- **Crop colours:** Each crop owns one colour (`lib/warna.ts`), used on cards, order rows, stock bars, and planting bars. Contrast of at least 4.5:1 is checked in `test/kartu.test.cjs`. Names are always written next to the colour.
+- **Everything else is plain:** Lists, forms, and details sit on `#f4f4ee` with black text and one large heading.
+- **Planting:** Each turn is a bar from planting to harvest. Striped waits for an answer, solid is approved, dashed was refused; the status is also written.
+- **Navigation:** A black bottom bar with at most four targets; the caterer's schedule and location sit under "Lainnya". Send results replace the header for four seconds, errors stay until closed.
+- **Type and size:** `Barlow Condensed` 700 for questions and numbers, `Barlow` for the rest, body text 17px, smallest text 15px, touch targets at least 44px. The only motion is a short slide of the question, off with reduced motion.
 
 ## Palette & Contrast Verification (WCAG AA)
 

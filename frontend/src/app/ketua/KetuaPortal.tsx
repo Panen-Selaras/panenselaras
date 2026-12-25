@@ -15,7 +15,9 @@ import {
   type Schedule,
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { useMobile } from "../components/Panen";
+import { KetuaHP } from "../components/hp/Portal";
 import {
   Angka,
   BadgeStatus,
@@ -40,8 +42,9 @@ import {
 type KetuaTab = "validasi" | "riwayat" | "anggota" | "tanam";
 
 export default function KetuaPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
-    usePortalState("ketua");
+  const portal = usePortalState("ketua");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
+  const mobile = useMobile();
   const [tab, setTab] = useState<KetuaTab>("validasi");
   const [chairItemPrices, setChairItemPrices] = useState<Record<string, Partial<Record<Commodity, number>>>>({});
   const [chairNotes, setChairNotes] = useState<Record<string, string>>({});
@@ -77,6 +80,8 @@ export default function KetuaPortal() {
       />
     );
   }
+
+  if (mobile) return <KetuaHP portal={portal} state={state} />;
 
   const myGroup = state.groups.find((g) => g.id === state.user.groupId) ?? state.groups[0];
   const myFarmers = state.farmers.filter((f) => f.groupId === state.user.groupId);
@@ -165,8 +170,35 @@ export default function KetuaPortal() {
       return comQuotas.some((q) => (q.pricePerKg ?? firstPrice) !== draft);
     });
 
+    const nilaiKelompok = order.quotas
+      .filter((q) => q.status !== "keluar")
+      .reduce((n, q) => n + q.kg * getPriceForCommodity(order, q.commodity ?? order.commodity, q), 0);
+    const peta = !isHistoryView && order.quotas.some((q) => q.status !== "keluar" && q.kg > 0) && (
+      <div className="ps-divider-row blok-lokasi">
+        <h3 className="sub-judul">Lokasi {orderBuyer.name} dan desa anggota</h3>
+        <LokasiPanen state={state!} order={order} bagian={"semua"} />
+      </div>
+    );
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {order.status === "menunggu-persetujuan-ketua" && (
+                <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
+              )}
+              {order.status === "menunggu-kuota" && <DeadlineBadge deadlineAt={order.quotaDeadlineAt} />}
+              {myGroup && <span className="badge badge-info">{myGroup.name}</span>}
+              {isHistoryView && order.deliveryStatus === "diterima" ? (
+                <BadgeStatus status="diterima" />
+              ) : (
+                <BadgeStatus status={order.status} />
+              )}
+            </div>
+    );
+
     return (
-      <article key={order.id} className={`ps-tile${butuhPersetujuanMasuk || butuhAksiHarga ? " is-priority" : ""}`}>
+      <article
+        key={order.id}
+        className={`ps-tile kartu-pesanan${butuhPersetujuanMasuk || butuhAksiHarga ? " is-priority" : ""}`}
+      >
         <div className="ps-tile-body">
           <div className="ps-row">
             <div>
@@ -179,18 +211,7 @@ export default function KetuaPortal() {
                 {formatOrderSummaryLabel(order)}
               </h2>
             </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {order.status === "menunggu-persetujuan-ketua" && (
-                <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
-              )}
-              {order.status === "menunggu-kuota" && <DeadlineBadge deadlineAt={order.quotaDeadlineAt} />}
-              {myGroup && <span className="badge badge-info">{myGroup.name}</span>}
-              {isHistoryView && order.deliveryStatus === "diterima" ? (
-                <BadgeStatus status="diterima" />
-              ) : (
-                <BadgeStatus status={order.status} />
-              )}
-            </div>
+            {lencana}
           </div>
 
           {order.status === "menunggu-kuota" && (
@@ -217,7 +238,9 @@ export default function KetuaPortal() {
             </div>
           )}
 
-          {order.aiSummary && <p className="ps-note">{order.aiSummary}</p>}
+          {order.aiSummary && (
+            <p className="ps-note">{order.aiSummary}</p>
+          )}
 
           {order.status === "menunggu-persetujuan-ketua" ? (
             <section className="kartu kartu-lime">
@@ -512,8 +535,8 @@ export default function KetuaPortal() {
                 <BadgeStatus status={order.status} />
               </div>
               <p className="redup" style={{ fontWeight: 500 }}>
-                {kontrak.ringkasan}
-              </p>
+                  {kontrak.ringkasan}
+                </p>
               {order.status === "menunggu-kontrak" && myGroupCommodities.length > 0 && !isHistoryView && (
                 <div style={{ marginTop: "0.65rem" }}>
                   <button
@@ -625,7 +648,7 @@ export default function KetuaPortal() {
                       >
                         {myDeliv === "dijemput"
                           ? `Berangkat ke Usaha Catering (${myGroup?.name})`
-                          : `Mulai Penjemputan Truk (${myGroup?.name})`}
+                          : `Mulai Penjemputan (${myGroup?.name})`}
                       </button>
                     </div>
                   )}
@@ -639,20 +662,7 @@ export default function KetuaPortal() {
             </div>
           )}
 
-          {!isHistoryView && order.quotas.some((q) => q.status !== "keluar" && q.kg > 0) && (
-            <div className="ps-divider-row">
-              <h3 className="sub-judul" style={{ margin: "0 0 0.6rem" }}>
-                Rute Penjemputan Anggota {myGroup?.name} ke {orderBuyer.name}
-              </h3>
-              <VisualRute
-                key={`${order.id}-${order.revision}-${orderBuyer.lat}-${orderBuyer.lng}-${order.quotas
-                  .map((q) => `${q.farmerId}:${q.commodity}:${q.kg}:${q.status}`)
-                  .join(",")}`}
-                state={state!}
-                order={order}
-              />
-            </div>
-          )}
+          {peta}
         </div>
       </article>
     );
@@ -769,7 +779,7 @@ export default function KetuaPortal() {
           <div role="tabpanel" id="panel-riwayat" aria-labelledby="tab-riwayat">
             <div className="ps-head">
               <div>
-                <h2 className="ps-title">Riwayat selesai ({myGroup?.name})</h2>
+                <h2 className="ps-title">Riwayat selesai{` (${myGroup?.name})`}</h2>
                 <p className="ps-subtitle">
                   Daftar pesanan yang sudah selesai dikirim dan diterima oleh Pembeli Usaha Catering (atau dibatalkan).
                 </p>
@@ -827,7 +837,7 @@ export default function KetuaPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                <div className="ps-filters-2">
+<div className="ps-filters-2">
                   <input
                     type="search"
                     aria-label="Cari anggota atau komoditas"
@@ -851,8 +861,7 @@ export default function KetuaPortal() {
                     title="Belum ada anggota petani sesuai pencarian."
                     description="Ubah kata kunci pencarian atau petani baru yang mendaftar ke kelompok ini akan tampil otomatis."
                   />
-                ) : (
-                  <div className="grid grid-2">
+                ) : (<div className="grid grid-2">
                     {filteredFarmers.map((f, idx) => (
                       <section key={f.id} className="ps-tile">
                         <FieldArt index={idx} />
@@ -879,8 +888,7 @@ export default function KetuaPortal() {
                         </div>
                       </section>
                     ))}
-                  </div>
-                )}
+                  </div>)}
               </div>
 
               <aside className="ps-tile ps-summary">
@@ -929,8 +937,7 @@ export default function KetuaPortal() {
                     description="Gunakan formulir di panel samping untuk menyusun giliran tanam mingguan bagi anggota kelompok desa Anda."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => (
-                    <article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -982,8 +989,7 @@ export default function KetuaPortal() {
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 

@@ -15,12 +15,12 @@ export function saveGuestCart(lines: ShoppingLine[]) {
 export function readGuestCart(): ShoppingLine[] {
   try {
     const rows = JSON.parse(sessionStorage.getItem(key) || "[]");
-    if (!Array.isArray(rows) || rows.length > groups.length * COMMODITY_KEYS.length) return [];
+    if (!Array.isArray(rows) || rows.length > (groups.length + 1) * COMMODITY_KEYS.length) return [];
     const seen = new Set<string>();
     const prices = new Map<string,number>();
     return rows.every(row => {
       const id = row.groupId + "/" + row.commodity;
-      if (seen.has(id) || !groups.some(g=>g.groupId===row.groupId) ||
+      if (seen.has(id) || (row.groupId !== "" && !groups.some(g=>g.groupId===row.groupId)) ||
           !COMMODITY_KEYS.includes(row.commodity) || !Number.isFinite(row.totalKg) ||
           !Number.isFinite(row.pricePerKg) ||
           (prices.has(row.commodity) && prices.get(row.commodity)!==row.pricePerKg)) return false;

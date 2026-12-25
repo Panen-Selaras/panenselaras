@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { DEMO_ACCOUNT_HINTS, type Role } from "@/lib/types";
+import { useMobile } from "../components/Panen";
+import { DaftarHP, MasukHP } from "../components/hp/Tamu";
 import { FieldArt, GuestHeader, LOCATION_PRESETS } from "../components/PortalShared";
 
 interface GroupOption {
@@ -18,6 +20,7 @@ export default function LoginForm({
   groups: GroupOption[];
   initialMode?: "login" | "register";
 }) {
+  const mobile = useMobile();
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,40 +65,43 @@ export default function LoginForm({
     }
   }
 
-  async function handleRegister(e: React.FormEvent) {
+  function handleRegister(e: React.FormEvent) {
     e.preventDefault();
+    void doRegister(
+      regRole === "pembeli"
+        ? {
+            role: "pembeli",
+            name: regName.trim(),
+            email: regEmail.trim(),
+            password: regPassword,
+            address: regAddress.trim(),
+            lat: regLat,
+            lng: regLng,
+          }
+        : {
+            role: "petani",
+            name: regName.trim(),
+            email: regEmail.trim(),
+            password: regPassword,
+            groupId: regGroupId,
+            village: regVillage.trim(),
+            landHa: regLandHa,
+            lat: regLat,
+            lng: regLng,
+            stock: {
+              "cabai-rawit": regCabai,
+              tomat: regTomat,
+              kangkung: 120,
+              bayam: 100,
+            },
+          },
+    );
+  }
+
+  async function doRegister(payload: Record<string, unknown>) {
     setBusy(true);
     setError(null);
     try {
-      const payload =
-        regRole === "pembeli"
-          ? {
-              role: "pembeli",
-              name: regName.trim(),
-              email: regEmail.trim(),
-              password: regPassword,
-              address: regAddress.trim(),
-              lat: regLat,
-              lng: regLng,
-            }
-          : {
-              role: "petani",
-              name: regName.trim(),
-              email: regEmail.trim(),
-              password: regPassword,
-              groupId: regGroupId,
-              village: regVillage.trim(),
-              landHa: regLandHa,
-              lat: regLat,
-              lng: regLng,
-              stock: {
-                "cabai-rawit": regCabai,
-                tomat: regTomat,
-                kangkung: 120,
-                bayam: 100,
-              },
-            };
-
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -126,6 +132,14 @@ export default function LoginForm({
       if (next === "login") loginTabRef.current?.focus();
       else registerTabRef.current?.focus();
     }
+  }
+
+  if (mobile) {
+    return initialMode === "register" ? (
+      <DaftarHP busy={busy} error={error} groups={groups} daftar={(isi) => void doRegister(isi)} />
+    ) : (
+      <MasukHP busy={busy} error={error} masuk={(e, sandi) => void doLogin(e, sandi)} />
+    );
   }
 
   const groupedHints: { role: Role; title: string; items: typeof DEMO_ACCOUNT_HINTS }[] = [

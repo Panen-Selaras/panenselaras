@@ -53,12 +53,14 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
   useEffect(() => { setReview(false); setMessage(""); }, [tab]);
   const current = groups.find(g=>g.groupId===selected);
   const byId = (id:string) => groups.find(g=>g.groupId===id);
+  // Daftar yang disusun di HP boleh tanpa kelompok acuan.
+  const namaKelompok = (id:string) => id?byId(id)?.groupName??"Kelompok tidak tersedia":"Kelompok terdekat";
   const filtered = groups.filter(g=>(!village||g.village===village) &&
     (!crop||available(g).some(c=>c===crop)) &&
     [g.groupName,g.leaderName,g.village,...available(g).map(label)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const ids = Array.from(new Set(lines.map(l=>l.groupId)));
   const invalid = lines.some(l=>!Number.isSafeInteger(l.totalKg)||l.totalKg<1||l.pricePerKg<500||l.pricePerKg%500!==0||
-    l.totalKg>(byId(l.groupId)?.stockByCommodity[l.commodity]??0)) || !Number.isSafeInteger(sum(lines));
+    l.groupId&&l.totalKg>(byId(l.groupId)?.stockByCommodity[l.commodity]??0)) || !Number.isSafeInteger(sum(lines));
   const go = (t:Props["tab"],id="") => {
     select(id);setReview(false);setMessage("");open(t);
     requestAnimationFrame(()=>document.getElementById("ps-shopping")?.scrollIntoView({block:"start"}));
@@ -91,7 +93,7 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
   const summary = <aside className={"kartu "+css.summary}>
     <h2 className="judul-seksi">{tab==="kelompok"?"Daftar belanja":"Ringkasan belanja"}</h2>
     {!lines.length&&<p>Pilih bahan dari stok kelompok untuk memulai.</p>}
-    {ids.map(id=><div key={id} className={css.row}><span>{byId(id)?.groupName??"Kelompok tidak tersedia"}</span><b>{formatRupiah(sum(lines.filter(l=>l.groupId===id)))}</b></div>)}
+    {ids.map(id=><div key={id} className={css.row}><span>{namaKelompok(id)}</span><b>{formatRupiah(sum(lines.filter(l=>l.groupId===id)))}</b></div>)}
     <div className={css.total} aria-live="polite"><span>{weight(lines)} kg</span><b>{formatRupiah(sum(lines))}</b></div>
     {tab==="kelompok"?<button className={button} onClick={()=>go("belanja")}>Buka daftar belanja →</button>:<>
       {!guest && <>
@@ -157,15 +159,15 @@ export default function Belanja({guest=false,groups,address,tab,open,lines,chang
           {ids.map(id=>{
             const group=byId(id), rows=lines.filter(l=>l.groupId===id);
             return <section className="kartu" key={id}>
-              <div className={css.row}><div><h3>{group?.groupName??"Kelompok tidak tersedia"}</h3>
+              <div className={css.row}><div><h3>{namaKelompok(id)}</h3>
               {group&&<p className="teks-meta">{group.leaderName} · {group.village} · {group.jarakKm} km</p>}</div>
               {!review&&group&&<button className="btn btn-kecil" onClick={()=>go("kelompok",id)}>Lihat profil</button>}</div>
               {rows.map(row=>{
-                const c=row.commodity, max=group?stock(group,c):0;
+                const c=row.commodity, max=group?stock(group,c):id?0:Infinity;
                 return <div className={css.entry} key={c}>
-                  <div><b>{label(c)}</b><p className="teks-meta">Stok {max} kg</p>{row.totalKg>max&&<span className="ps-error">Kurang {row.totalKg-max} kg</span>}</div>
+                  <div><b>{label(c)}</b><p className="teks-meta">{id?`Stok ${max} kg`:"Pemasok dipilih otomatis"}</p>{row.totalKg>max&&<span className="ps-error">Kurang {row.totalKg-max} kg</span>}</div>
                   {review?<span>{row.totalKg} kg × {formatRupiah(row.pricePerKg)}</span>:<>
-                    <label>Jumlah (kg)<input type="number" min={1} max={max} step={1} required aria-invalid={!Number.isSafeInteger(row.totalKg)||row.totalKg<1||row.totalKg>max} value={row.totalKg||""} disabled={busy}
+                    <label>Jumlah (kg)<input type="number" min={1} max={id?max:undefined} step={1} required aria-invalid={!Number.isSafeInteger(row.totalKg)||row.totalKg<1||row.totalKg>max} value={row.totalKg||""} disabled={busy}
                       onChange={e=>edit(row,Number(e.target.value))}/></label>
                     <label>Acuan Rp/kg<input type="number" min={500} step={500} required aria-invalid={row.pricePerKg<500||row.pricePerKg%500!==0} value={row.pricePerKg||""} disabled={busy}
                       onChange={e=>change(lines.map(l=>l.commodity===c?{...l,pricePerKg:Number(e.target.value)}:l))}/></label>

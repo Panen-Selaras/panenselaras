@@ -13,9 +13,12 @@ import {
   type Commodity,
   type Order,
   type Schedule,
+  type ScheduleItem,
 } from "@/lib/types";
 import { getPriceForCommodity } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { useMobile } from "../components/Panen";
+import { PetaniHP } from "../components/hp/Portal";
 import {
   Angka,
   BadgeStatus,
@@ -39,8 +42,9 @@ import {
 type PetaniTab = "kuota" | "riwayat" | "tanam" | "lahan";
 
 export default function PetaniPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } =
-    usePortalState("petani");
+  const portal = usePortalState("petani");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
+  const mobile = useMobile();
   const [tab, setTab] = useState<PetaniTab>("kuota");
 
   const myFarmer = state?.farmers[0];
@@ -98,6 +102,8 @@ export default function PetaniPortal() {
     );
   }
 
+  if (mobile) return <PetaniHP portal={portal} state={state} />;
+
   const activeOrders = state.orders.filter((o) => !isOrderHistory(o));
   const historyOrders = state.orders.filter((o) => isOrderHistory(o));
   const stockDetails = state.farmerStockDetails ?? [];
@@ -135,8 +141,21 @@ export default function PetaniPortal() {
       return o.commodity;
     }
 
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {order.status === "menunggu-kuota" && myActiveQuotas.some((q) => q.status === "menunggu") && (
+                <DeadlineBadge deadlineAt={order.quotaDeadlineAt} label="Batas jawab Anda" />
+              )}
+              {isHistoryView && order.deliveryStatus === "diterima" ? (
+                <BadgeStatus status="diterima" />
+              ) : (
+                <BadgeStatus status={order.status} />
+              )}
+            </div>
+    );
+
     return (
-      <article key={order.id} className={`ps-tile${hasPending ? " is-priority" : ""}`}>
+      <article key={order.id} className={`ps-tile kartu-pesanan${hasPending ? " is-priority" : ""}`}>
         <div className="ps-tile-body">
           <div className="ps-row">
             <div>
@@ -148,16 +167,7 @@ export default function PetaniPortal() {
                 {formatOrderSummaryLabel(order)}
               </h2>
             </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {order.status === "menunggu-kuota" && myActiveQuotas.some((q) => q.status === "menunggu") && (
-                <DeadlineBadge deadlineAt={order.quotaDeadlineAt} label="Batas jawab Anda" />
-              )}
-              {isHistoryView && order.deliveryStatus === "diterima" ? (
-                <BadgeStatus status="diterima" />
-              ) : (
-                <BadgeStatus status={order.status} />
-              )}
-            </div>
+            {lencana}
           </div>
 
           {myActiveQuotas.length > 0 ? (
@@ -511,19 +521,103 @@ export default function PetaniPortal() {
           )}
 
           {!isHistoryView && myActiveQuotas.length > 0 && (
-            <div className="ps-divider-row">
-              <h3 className="sub-judul" style={{ margin: "0 0 0.6rem" }}>
-                Peta Titik Kebun Saya ke {meta?.buyerName ?? state!.buyer.name}
-              </h3>
-              <VisualRute
-                key={`${order.id}-${order.revision}-${myFarmer!.lat}-${myFarmer!.lng}-${myTotalKg}`}
-                state={state!}
-                order={order}
-              />
+            <div className="ps-divider-row blok-lokasi">
+              <h3 className="sub-judul">Lokasi desa saya dan {meta?.buyerName ?? state!.buyer.name}</h3>
+              <LokasiPanen state={state!} order={order} bagian="peta" />
             </div>
           )}
         </div>
       </article>
+    );
+  }
+
+  function aksiGiliran(schedule: Schedule, item: ScheduleItem) {
+    return (
+<>
+{item.status === "disetujui" &&
+                                  schedule.chairApprovedAt &&
+                                  !item.harvestedAt &&
+                                  item.harvestDate <= new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) && (
+                                    <form
+                                      className="ps-review"
+                                      onSubmit={(e) => {
+                                        e.preventDefault();
+                                        const kg = Number(new FormData(e.currentTarget).get("kg"));
+                                        if (
+                                          window.confirm(
+                                            "Catat " +
+                                              kg +
+                                              " kg hasil panen baru? Berat akan ditambahkan satu kali ke stok.",
+                                          )
+                                        )
+                                          void act(
+                                            {
+                                              type: "recordHarvest",
+                                              scheduleId: schedule.id,
+                                              slotId: item.slotId,
+                                              revision: schedule.revision,
+                                              kg,
+                                            },
+                                            "Realisasi panen tersimpan.",
+                                          );
+                                      }}
+                                    >
+                                      <label>
+                                        Hasil panen baru (kg)
+                                        <input name="kg" type="number" min={0} max={1000000} step={1} required />
+                                      </label>
+                                      <p className="teks-meta">
+                                        Hanya masukkan hasil yang belum tercatat di stok. Isi 0 jika gagal panen.
+                                      </p>
+                                      <button className="btn btn-setuju" disabled={busy}>
+                                        Catat hasil panen
+                                      </button>
+                                    </form>
+                                  )}
+                                {item.status === "menunggu" && (
+                                  <div className="aksi">
+                                    <button
+                                      type="button"
+                                      className="btn btn-setuju btn-kecil"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        act(
+                                          {
+                                            type: "scheduleDecision",
+                                            scheduleId: schedule.id,
+                                            slotId: item.slotId,
+                                            revision: schedule.revision,
+                                            approve: true,
+                                          },
+                                          "Jadwal tanam Anda disetujui.",
+                                          { confetti: true },
+                                        )
+                                      }
+                                    >
+                                      Setuju jadwal ini
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-tolak btn-kecil"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        act(
+                                          {
+                                            type: "scheduleDecision",
+                                            scheduleId: schedule.id,
+                                            slotId: item.slotId,
+                                            revision: schedule.revision,
+                                            approve: false,
+                                          },
+                                          "Jadwal ditolak. Slot dialihkan ke petani lain.",
+                                        )
+                                      }
+                                    >
+                                      Tolak
+                                    </button>
+                                  </div>
+                                )}
+</>
     );
   }
 
@@ -552,7 +646,7 @@ export default function PetaniPortal() {
           </div>
 
           <div className="stock-table-wrap">
-            <table className="stock-table">
+            <table className="stock-table tabel-5">
               <thead>
                 <tr>
                   <th>Bahan Makanan</th>
@@ -568,10 +662,10 @@ export default function PetaniPortal() {
                     <td>
                       <strong>{row.label}</strong>
                     </td>
-                    <td>{row.category}</td>
-                    <td>{row.totalStockKg.toLocaleString("id-ID")} kg</td>
-                    <td>{row.reservedKg.toLocaleString("id-ID")} kg</td>
-                    <td>
+                    <td data-label="Kategori">{row.category}</td>
+                    <td data-label="Input Kebun">{row.totalStockKg.toLocaleString("id-ID")} kg</td>
+                    <td data-label="Terkunci">{row.reservedKg.toLocaleString("id-ID")} kg</td>
+                    <td data-label="Siap Dipesan">
                       <strong>{row.availableKg.toLocaleString("id-ID")} kg</strong>
                     </td>
                   </tr>
@@ -774,8 +868,7 @@ export default function PetaniPortal() {
                     description="Saat Pembeli Usaha Catering atau Ketua Kelompok menyusun jadwal tanam baru, giliran tanam Anda akan tampil di sini beserta prakiraan cuaca."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => (
-                    <article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -803,97 +896,14 @@ export default function PetaniPortal() {
                                   Mulai tanam: {formatTanggal(item.plantDate)}, target panen {item.kg} kg pada{" "}
                                   {formatTanggal(item.harvestDate)}
                                 </div>
-                                {item.status === "disetujui" &&
-                                  schedule.chairApprovedAt &&
-                                  !item.harvestedAt &&
-                                  item.harvestDate <= new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) && (
-                                    <form
-                                      className="ps-review"
-                                      onSubmit={(e) => {
-                                        e.preventDefault();
-                                        const kg = Number(new FormData(e.currentTarget).get("kg"));
-                                        if (
-                                          window.confirm(
-                                            "Catat " +
-                                              kg +
-                                              " kg hasil panen baru? Berat akan ditambahkan satu kali ke stok.",
-                                          )
-                                        )
-                                          void act(
-                                            {
-                                              type: "recordHarvest",
-                                              scheduleId: schedule.id,
-                                              slotId: item.slotId,
-                                              revision: schedule.revision,
-                                              kg,
-                                            },
-                                            "Realisasi panen tersimpan.",
-                                          );
-                                      }}
-                                    >
-                                      <label>
-                                        Hasil panen baru (kg)
-                                        <input name="kg" type="number" min={0} max={1000000} step={1} required />
-                                      </label>
-                                      <p className="teks-meta">
-                                        Hanya masukkan hasil yang belum tercatat di stok. Isi 0 jika gagal panen.
-                                      </p>
-                                      <button className="btn btn-setuju" disabled={busy}>
-                                        Catat hasil panen
-                                      </button>
-                                    </form>
-                                  )}
-                                {item.status === "menunggu" && (
-                                  <div className="aksi">
-                                    <button
-                                      type="button"
-                                      className="btn btn-setuju btn-kecil"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        act(
-                                          {
-                                            type: "scheduleDecision",
-                                            scheduleId: schedule.id,
-                                            slotId: item.slotId,
-                                            revision: schedule.revision,
-                                            approve: true,
-                                          },
-                                          "Jadwal tanam Anda disetujui.",
-                                          { confetti: true },
-                                        )
-                                      }
-                                    >
-                                      Setuju jadwal ini
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn-tolak btn-kecil"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        act(
-                                          {
-                                            type: "scheduleDecision",
-                                            scheduleId: schedule.id,
-                                            slotId: item.slotId,
-                                            revision: schedule.revision,
-                                            approve: false,
-                                          },
-                                          "Jadwal ditolak. Slot dialihkan ke petani lain.",
-                                        )
-                                      }
-                                    >
-                                      Tolak
-                                    </button>
-                                  </div>
-                                )}
+                                {aksiGiliran(schedule, item)}
                               </div>
                             ))}
                           </div>
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
@@ -1011,7 +1021,7 @@ export default function PetaniPortal() {
                     Lokasi titik jemput kebun
                   </h2>
                   <p className="redup" style={{ margin: 0 }}>
-                    Titik ini dipakai truk penjemput dan untuk menghitung jarak ke Usaha Catering.
+                    Titik ini dipakai untuk penjemputan, peta desa, dan perhitungan jarak ke Usaha Catering.
                   </p>
                   <div className="cmd-chips" style={{ marginTop: 0 }}>
                     {LOCATION_PRESETS.slice(3).map((p) => (

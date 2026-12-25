@@ -6,6 +6,7 @@ import {
   COMMODITIES,
   COMMODITY_KEYS,
   formatOrderSummaryLabel,
+  getOrderItems,
   formatRupiah,
   formatTanggal,
   isOrderHistory,
@@ -15,7 +16,10 @@ import {
   type Schedule,
 } from "@/lib/types";
 import { buatKontrak, getPriceForCommodity, hitungBagiHasil } from "@/lib/client-tools";
-import VisualRute from "../VisualRute";
+import LokasiPanen from "../LokasiPanen";
+import { useMobile } from "../components/Panen";
+import { JuriHP } from "../components/hp/Portal";
+import { auditDisplay } from "./audit";
 import {
   Angka,
   BadgeStatus,
@@ -38,30 +42,12 @@ import {
   WeatherGrid,
 } from "../components/PortalShared";
 
-function auditDisplay(log: AgentLog) {
-  const tool = log.tool.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-  if (log.tool !== "jejak_agen") return { ...log, tool };
-  const input = log.input.startsWith("Gemini /") ? "Perencanaan otomatis" : "Perhitungan lokal";
-  const output = log.output
-    .replace(/^cek_stoc?k\b/, "Cek stok kelompok terdekat")
-    .replace(/^cari_cadangan\b/, "Cek stok gabungan")
-    .replace(/^ajukan_draf\b/, "Usulan pembagian")
-    .replace(/, kurang 0 kg\b/g, " (cukup)");
-  return {
-    ...log,
-    tool: "Langkah pengadaan",
-    input,
-    output: COMMODITY_KEYS.reduce(
-      (text, key) => text.replaceAll(key + " tersedia", COMMODITIES[key].label + " tersedia"),
-      output,
-    ),
-  };
-}
-
 type JuriTab = "ringkasan" | "riwayat" | "stok" | "tanam" | "log";
 
 export default function JuriPortal() {
-  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = usePortalState("juri");
+  const portal = usePortalState("juri");
+  const { state, loading, loadError, busy, toast, setToast, confetti, act, logout, reload } = portal;
+  const mobile = useMobile();
   const [tab, setTab] = useState<JuriTab>("ringkasan");
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
@@ -94,6 +80,29 @@ export default function JuriPortal() {
     );
   }
 
+  const konfirmasiReset = (
+    <ConfirmModal
+      open={confirmResetOpen}
+      title="Reset Data Demo ke Kondisi Awal?"
+      message="Seluruh perubahan pesanan, kontrak, stok uji coba, dan log agent akan dikembalikan ke data awal."
+      confirmLabel="Ya, reset sekarang"
+      busy={busy}
+      onCancel={() => setConfirmResetOpen(false)}
+      onConfirm={() => {
+        setConfirmResetOpen(false);
+        void act({ type: "reset" }, "Data demo dikembalikan ke kondisi awal.");
+      }}
+    />
+  );
+  if (mobile) {
+    return (
+      <>
+        <JuriHP portal={portal} state={state} reset={() => setConfirmResetOpen(true)} />
+        {konfirmasiReset}
+      </>
+    );
+  }
+
   const farmerName = (id: string) => state.farmers.find((f) => f.id === id)?.name ?? id;
   const groupName = (id: string) => state.groups.find((g) => g.id === id)?.name ?? id;
 
@@ -108,19 +117,14 @@ export default function JuriPortal() {
     const kontrak = buatKontrak(order, orderBuyer, state!.farmers, state!.groups);
     const submissions = Object.values(order.groupSubmissions ?? {});
 
-    return (
-      <article key={order.id} className="ps-tile">
-        <div className="ps-tile-body">
-          <div className="ps-row">
-            <div>
-              <span className="teks-meta">
-                {order.id} · Pembeli: {orderBuyer.name} · revisi {order.revision} · pengiriman: {order.deliveryStatus}
-              </span>
-              <h2 className="judul-seksi" style={{ margin: "0.2rem 0 0" }}>
-                {formatOrderSummaryLabel(order)}
-              </h2>
-            </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+    const peta = !isHistoryView && (
+      <div className="ps-divider-row blok-lokasi">
+        <h3 className="sub-judul">Lokasi catering dan desa pemasok</h3>
+        <LokasiPanen state={state!} order={order} bagian={"semua"} />
+      </div>
+    );
+    const lencana = (
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
               {order.status === "menunggu-persetujuan-ketua" && (
                 <DeadlineBadge label="Batas ketua" deadlineAt={order.chairDeadlineAt} />
               )}
@@ -132,6 +136,21 @@ export default function JuriPortal() {
                 <BadgeStatus status={order.status} />
               )}
             </div>
+    );
+
+    return (
+      <article key={order.id} className="ps-tile kartu-pesanan">
+        <div className="ps-tile-body">
+          <div className="ps-row">
+            <div>
+              <span className="teks-meta">
+                {order.id} · Pembeli: {orderBuyer.name} · revisi {order.revision} · pengiriman: {order.deliveryStatus}
+              </span>
+              <h2 className="judul-seksi" style={{ margin: "0.2rem 0 0" }}>
+                {formatOrderSummaryLabel(order)}
+              </h2>
+            </div>
+            {lencana}
           </div>
 
           <div className="ps-chips">
@@ -139,7 +158,9 @@ export default function JuriPortal() {
             <span>{order.quotas.filter((q) => q.status !== "keluar").length} kuota aktif</span>
           </div>
 
-          {order.aiSummary && <p className="ps-note">{order.aiSummary}</p>}
+          {order.aiSummary && (
+            <p className="ps-note">{order.aiSummary}</p>
+          )}
 
           {submissions.length > 0 && (
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -192,20 +213,10 @@ export default function JuriPortal() {
           </div>
 
           <p className="teks-meta" style={{ margin: 0 }}>
-            {kontrak.ringkasan}
-          </p>
+              {kontrak.ringkasan}
+            </p>
 
-          {!isHistoryView && (
-            <div className="ps-divider-row">
-              <VisualRute
-                key={`${order.id}-${order.revision}-${orderBuyer.lat}-${orderBuyer.lng}-${order.quotas
-                  .map((q) => `${q.farmerId}:${q.commodity}:${q.kg}:${q.status}`)
-                  .join(",")}`}
-                state={state!}
-                order={order}
-              />
-            </div>
-          )}
+          {peta}
         </div>
       </article>
     );
@@ -242,8 +253,8 @@ export default function JuriPortal() {
               <div>
                 <h2 className="ps-title">Audit lintas peran &amp; tool calling</h2>
                 <p className="ps-subtitle">
-                  Pantau seluruh proses pengadaan aktif, pemecahan kuota antar-kelompok, dan rute OSRM secara
-                  menyeluruh.
+                  Pantau seluruh proses pengadaan aktif, pemecahan kuota antar-kelompok, dan lokasi desa
+                  pemasok secara menyeluruh.
                 </p>
               </div>
               <button type="button" className="btn" onClick={() => setTab("log")}>
@@ -383,7 +394,7 @@ export default function JuriPortal() {
 
             <div className="ps-columns">
               <div className="ps-main-col">
-                <div className="ps-filters-2">
+<div className="ps-filters-2">
                   <select
                     aria-label="Filter kelompok tani"
                     value={groupFilter}
@@ -402,7 +413,8 @@ export default function JuriPortal() {
                   .filter((grp) => !groupFilter || grp.id === groupFilter)
                   .map((grp, gIdx) => {
                     const members = state.farmers.filter((f) => f.groupId === grp.id);
-                    return (
+                    
+return (
                       <section key={grp.id} className="ps-tile">
                         <FieldArt index={gIdx} />
                         <div className="ps-tile-body">
@@ -489,8 +501,7 @@ export default function JuriPortal() {
                     description="Jadwal tanam mingguan muncul setelah Pembeli Usaha Catering atau Ketua Kelompok menjalankan penjadwalan."
                   />
                 ) : (
-                  state.schedules.map((schedule: Schedule) => (
-                    <article key={schedule.id} className="ps-tile">
+                  state.schedules.map((schedule: Schedule) => (<article key={schedule.id} className="ps-tile">
                       <div className="ps-tile-body">
                         <div className="ps-row">
                           <div>
@@ -522,8 +533,7 @@ export default function JuriPortal() {
                           <WeatherGrid weather={schedule.weather} source={state.weatherSource} headingLevel="h3" />
                         </div>
                       </div>
-                    </article>
-                  ))
+                    </article>))
                 )}
               </div>
 
@@ -586,8 +596,7 @@ export default function JuriPortal() {
                             .toLowerCase()
                             .includes(query.trim().toLowerCase()),
                         )
-                        .map((log) => (
-                          <div key={log.id} className="log-item">
+                        .map((log) => (<div key={log.id} className="log-item">
                             <div className="baris-atas">
                               <span className="log-tool">
                                 {log.reference ? log.reference + " • " : ""}
@@ -609,8 +618,7 @@ export default function JuriPortal() {
                             <div className="redup" style={{ fontWeight: 500 }}>
                               <strong>Keluar:</strong> {teksBersih(log.output)}
                             </div>
-                          </div>
-                        ))
+                          </div>))
                     )}
                   </div>
                 </section>
@@ -644,18 +652,7 @@ export default function JuriPortal() {
       </main>
 
       <PortalFooter />
-      <ConfirmModal
-        open={confirmResetOpen}
-        title="Reset Data Demo ke Kondisi Awal?"
-        message="Seluruh perubahan pesanan, kontrak, stok uji coba, dan log agent akan dikembalikan ke data awal."
-        confirmLabel="Ya, reset sekarang"
-        busy={busy}
-        onCancel={() => setConfirmResetOpen(false)}
-        onConfirm={() => {
-          setConfirmResetOpen(false);
-          void act({ type: "reset" }, "Data demo dikembalikan ke kondisi awal.");
-        }}
-      />
+      {konfirmasiReset}
       <ToastModal toast={toast} onClose={() => setToast(null)} />
       <Confetti putaran={confetti} />
     </div>

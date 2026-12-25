@@ -1876,7 +1876,7 @@ const DELIVERY_FLOW: DeliveryStatus[] = [
 const DELIVERY_LABEL: Record<DeliveryStatus, string> = {
   belum: "Belum mulai",
   disiapkan: "Disiapkan petani",
-  dijemput: "Sedang dijemput truk",
+  dijemput: "Sedang dijemput",
   "dalam-perjalanan": "Dalam perjalanan ke Usaha Catering",
   diterima: "Diterima oleh Pembeli Usaha Catering",
 };

@@ -15,7 +15,7 @@ export const LOCATION_PRESETS = [
 
 export const DELIVERY_STEPS: { key: DeliveryStatus; title: string; desc: string }[] = [
   { key: "disiapkan", title: "1. Disiapkan", desc: "Panen dikemas petani" },
-  { key: "dijemput", title: "2. Dijemput", desc: "Truk muat di titik tani" },
+  { key: "dijemput", title: "2. Dijemput", desc: "Panen dimuat di desa" },
   { key: "dalam-perjalanan", title: "3. Dikirim", desc: "Menuju Usaha Catering" },
   { key: "diterima", title: "4. Diterima", desc: "Dikonfirmasi pembeli" },
 ];
@@ -314,14 +314,14 @@ const ROLE_LABEL: Record<Role, string> = {
   juri: "Portal Audit Juri",
 };
 
-const ROLE_SHORT: Record<Role, string> = {
+export const ROLE_SHORT: Record<Role, string> = {
   pembeli: "Pembeli Catering",
   ketua: "Ketua Kelompok",
   petani: "Petani Mitra",
   juri: "Audit Juri",
 };
 
-const ROLE_HOME: Record<Role, string> = {
+export const ROLE_HOME: Record<Role, string> = {
   pembeli: "/pembeli",
   ketua: "/ketua",
   petani: "/petani",
