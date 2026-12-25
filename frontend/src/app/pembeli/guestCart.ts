@@ -1,32 +1,30 @@
-import { COMMODITY_KEYS } from "@/lib/types";
-import type { ShoppingLine } from "./Belanja";
-import groups from "./catalog.json";
+import { COMMODITY_KEYS, type Commodity } from "@/lib/types";
 
-const key = "panenselaras.guest.v1";
+/** Satu sayur di daftar belanja. */
+export interface Belanjaan {
+  commodity: Commodity;
+  totalKg: number;
+  pricePerKg: number;
+}
+const key = "panenselaras.guest.v2";
 
-export function saveGuestCart(lines: ShoppingLine[]) {
+export function saveGuestCart(lines: Belanjaan[]) {
   try {
     if (lines.length) sessionStorage.setItem(key, JSON.stringify(lines));
     else sessionStorage.removeItem(key);
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
-export function readGuestCart(): ShoppingLine[] {
+export function readGuestCart(): Belanjaan[] {
   try {
-    const rows = JSON.parse(sessionStorage.getItem(key) || "[]");
-    if (!Array.isArray(rows) || rows.length > (groups.length + 1) * COMMODITY_KEYS.length) return [];
-    const seen = new Set<string>();
-    const prices = new Map<string,number>();
-    return rows.every(row => {
-      const id = row.groupId + "/" + row.commodity;
-      if (seen.has(id) || (row.groupId !== "" && !groups.some(g=>g.groupId===row.groupId)) ||
-          !COMMODITY_KEYS.includes(row.commodity) || !Number.isFinite(row.totalKg) ||
-          !Number.isFinite(row.pricePerKg) ||
-          (prices.has(row.commodity) && prices.get(row.commodity)!==row.pricePerKg)) return false;
-      prices.set(row.commodity,row.pricePerKg);
-      seen.add(id);
-      return true;
-    }) ? rows : [];
-  } catch { return []; }
+    const rows: unknown = JSON.parse(sessionStorage.getItem(key) || "[]");
+    if (!Array.isArray(rows)) return [];
+    const sah = rows.every((r) => COMMODITY_KEYS.includes(r?.commodity) && Number.isSafeInteger(r.totalKg) && r.totalKg > 0 && Number.isSafeInteger(r.pricePerKg));
+    return sah && new Set(rows.map((r) => r.commodity)).size === rows.length ? rows : [];
+  } catch {
+    return [];
+  }
 }

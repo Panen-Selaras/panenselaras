@@ -607,6 +607,7 @@ export function registerFarmerAccount(
     readyForHarvest: true,
     stockUpdatedAt: new Date().toISOString(),
     stock,
+    tanaman: COMMODITY_KEYS.some((c) => stock[c] > 0) ? COMMODITY_KEYS.filter((c) => stock[c] > 0) : undefined,
     lat: input.lat,
     lng: input.lng,
     labelSide: "top",

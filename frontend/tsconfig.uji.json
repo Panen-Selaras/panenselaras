@@ -9,5 +9,5 @@
     "types": [],
     "outDir": ".uji"
   },
-  "files": ["src/lib/kartu.ts", "src/lib/warna.ts"]
+  "files": ["src/lib/kartu.ts", "src/lib/stok.ts"]
 }

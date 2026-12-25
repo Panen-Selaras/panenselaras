@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { fetchAuthSession, roleHomePath } from "@/lib/server-api";
-import LoginForm from "./LoginForm";
+import { Daftar, Masuk } from "../components/mudah/Masuk";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,5 @@ export default async function LoginPage({
   if (user) {
     redirect(roleHomePath(user.role));
   }
-  const initialMode = params?.mode === "register" ? "register" : "login";
-  return <LoginForm groups={groups} initialMode={initialMode} />;
+  return params?.mode === "register" ? <Daftar kelompok={groups} /> : <Masuk />;
 }

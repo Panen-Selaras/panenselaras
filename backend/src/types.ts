@@ -188,6 +188,8 @@ export interface Farmer {
   /** Status kesiapan panen kebun petani setelah memperbarui stok. */
   readyForHarvest: boolean;
   stockUpdatedAt?: string;
+  /** Tanaman yang ditampilkan di layar stok. Kosong berarti semua. */
+  tanaman?: Commodity[];
   /** Stok siap panen per komoditas (kg). */
   stock: Record<Commodity, number>;
   /** Koordinat geografis untuk perhitungan jarak & peta Leaflet. */
