@@ -101,9 +101,9 @@ export function Galat({ children }: { children?: ReactNode }) {
 }
 
 /** Baris yang bisa diketuk: gambar atau ikon, judul, keterangan, panah. */
-export function Baris({ gambar, judul, ket, onClick, aktif }: { gambar: ReactNode; judul: string; ket?: string; onClick: () => void; aktif?: boolean }) {
+export function Baris({ gambar, judul, ket, onClick, aktif, mati }: { gambar: ReactNode; judul: string; ket?: string; onClick: () => void; aktif?: boolean; mati?: boolean }) {
   return (
-    <button type="button" className="md-baris" onClick={onClick} aria-current={aktif || undefined}>
+    <button type="button" className="md-baris" disabled={mati} onClick={onClick} aria-current={aktif || undefined}>
       {gambar}
       <span>
         <b>{judul}</b>

@@ -138,6 +138,8 @@
 .md-lama button { min-height: 48px; border: 0; background: none; color: #fff; font: 700 18px Figtree, "Segoe UI", sans-serif; display: flex; align-items: center; gap: 6px; }
 
 @media (max-width: 379px) {
+  .md-pilih:not(.lebar) { padding: 11px 8px; gap: 6px; }
+  .md-pilih:not(.lebar) > svg { width: 36px; height: 36px; }
   .md-berat li { gap: 6px; }
   .md-berat li > svg { width: 34px; height: 34px; }
   .md-berat button { width: 44px; }
@@ -181,4 +183,41 @@
 
 @media (prefers-reduced-motion: reduce) {
   .md, .md * { transition: none !important; animation: none !important; }
+}
+
+/* Masuk dan daftar */
+.md a.md-btn { text-decoration: none; }
+.md-sampul { background: var(--md-hijau); color: #fff; padding: 16px 16px 34px; }
+.md-merek { display: flex; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -0.3px; }
+.md-merek strong { font-weight: 800; }
+.md .md-sampul > p { font-size: 18px; margin: 10px 0 0; }
+.md-sampul { position: relative; }
+.md-sampul nav { position: absolute; right: 12px; top: 16px; }
+.md-sampul nav a { color: #fff; min-height: 48px; padding: 0 4px; display: flex; align-items: center; font-weight: 700; }
+.md-sampul nav a + a { display: none; }
+.md-sampul :focus-visible { outline-color: var(--md-kuning); }
+.md .md-isian > label { display: block; font: inherit; color: inherit; }
+.md-jejer { display: none; }
+.md.md-tamu main { background: #edf1ec; border-radius: 24px 24px 0 0; margin-top: -20px; padding-bottom: 24px; position: relative; }
+.md .md-atau { text-align: center; margin: 20px 0 10px; }
+.md .md-contoh-akun { margin-top: 12px; }
+.md-sandi { position: relative; }
+.md .md-sandi input { padding-right: 92px; }
+.md-sandi button { position: absolute; right: 6px; top: 6px; bottom: 6px; min-width: 76px; border: 0; border-radius: 13px; background: var(--md-muda); color: var(--md-hijau); font-weight: 700; }
+.md .md-judul-isian { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.md .md-pilih.lebar { padding: 14px; gap: 12px; width: 100%; }
+.md-pilih.lebar b { font-size: 19px; }
+.md-pilih.lebar > .md-kotak { width: 46px; height: 46px; border-radius: 13px; background: var(--md-muda); color: var(--md-hijau); }
+.md-lipat summary { min-height: 48px; display: flex; align-items: center; color: var(--md-hijau); font-weight: 700; }
+.md-lipat[open] summary { margin-bottom: 8px; }
+
+@media (min-width: 860px) {
+  .md.md-tamu { padding-left: 0; display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; }
+  .md-sampul { position: sticky; top: 0; height: 100dvh; padding: 40px; display: flex; flex-direction: column; justify-content: center; }
+  .md-merek { position: absolute; top: 36px; left: 40px; }
+  .md .md-sampul > p { font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.5px; margin: 0 0 28px; max-width: 420px; }
+  .md-jejer { display: flex; flex-wrap: wrap; gap: 12px; }
+  .md-sampul nav { position: absolute; inset: auto auto 28px 32px; display: flex; gap: 8px; }
+  .md-sampul nav a, .md-sampul nav a + a { display: flex; padding: 0 8px; }
+  .md.md-tamu main { margin: auto; width: 100%; max-width: 580px; padding: 48px 32px; border-radius: 0; }
 }
